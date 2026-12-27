@@ -1,0 +1,11 @@
+\resizebox{0.90\columnwidth}{!}{%
+\begin{tikzpicture}[node distance=3mm]
+\node[flow] (n0) {Synthetic TriSonica relative airflow\\10 Hz; noise 0.15 m/s};
+\node[flow,below=of n0] (n1) {0.1 s delay and zero-order hold};
+\node[flow,below=of n1] (n2) {Rotate into ENU with ESKF attitude};
+\node[shade,below=of n2] (n3) {Quadratic drag law\\Disturbance acceleration estimate};
+\draw[arrow] (n0)--(n1);
+\draw[arrow] (n1)--(n2);
+\draw[arrow] (n2)--(n3);
+\end{tikzpicture}%
+}

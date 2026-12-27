@@ -1,0 +1,1511 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\graphicspath{{assets/}}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{siunitx}
+\usepackage{url}
+\usepackage{float}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usepackage{titlesec}
+\usepackage{indentfirst}
+
+% spacing: {left indent}{space above}{space below}
+\titlespacing*{\subsubsection}{0pt}{0pt}{4pt}
+
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc}
+% Styles used by the diagrams in figures/
+\tikzset{
+    flow/.style={draw, rectangle, align=center, font=\footnotesize,
+        inner sep=4pt, minimum height=7mm, text width=58mm},
+    branch/.style={flow, text width=33mm},
+    shade/.style={flow, fill=black!7},
+    arrow/.style={-{Latex[length=2mm]}, semithick}
+}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+    \title{Neque porro quisquam est qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit}
+
+    \author{%
+        \IEEEauthorblockN{%
+            First Author\textsuperscript{*},
+            Second Author,
+            Third Author,
+            Fourth Author,
+            and Xiong Li%
+        }
+        \IEEEauthorblockA{%
+            \textit{School of Science and Engineering} \\
+            \textit{Sun Yat-sen University} \\
+            Guangdong, China \\
+            \textsuperscript{*}email address or ORCID%
+        }
+    }
+
+    \maketitle
+
+    \begin{abstract}
+    Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque 
+    laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi 
+    architecto beatae vitae dicta sunt explicabo. Nemo enim ipsam voluptatem quia voluptas 
+    sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione 
+    voluptatem sequi nesciunt. Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, 
+    consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut labore et dolore magnam aliquam quaerat voluptatem. Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea commodi consequatur? Quis autem vel eum iure reprehenderit qui in ea voluptate velit esse quam nihil molestiae consequatur, vel illum qui dolorem eum fugiat quo voluptas nulla pariatur?    \end{abstract}
+   
+    \section{Introduction}\label{sec:intro}
+
+    Multirotor unmanned aerial vehicles (UAVs) have moved from earliest use in warfighting~\cite{buckley_air_2006}, to
+    working platforms in agriculture, inspection, emergency response and
+    especially the recent trend of using it in logistics. Programmes such as Amazon Prime Air, Zipline and Wing
+    have shown that drones is capable to handle last-mile parcel and medical delivery~\cite{kirschstein_energy_2021}. 
+    With the rapid development and improvement of electric UAVs, the delivery of goods and services has become more and 
+    more convenient, and pushing these vehicles into dense city airspace~\cite{ozbek2024uam}.
+    Quadrotors suit this role well because they can take off and land vertically, and they are relatively 
+    cheap to build and operate~\cite{zhang2026imf,zhang2026td3}. The urban enviroment, however, is one of the
+    challenge places for a small, light vehicle to fly. Buildings block, deflect and
+    speed up the airflow, which produces gusts, shear layers and wake turbulence.
+    This local wind can be difference from the regional values in a weather
+    report. A delivery quadrotor carrying a payload can be pushed off its planned
+    path by this wind, which effects its delivery accuracy, energy use and safety.
+    Wind affects a quadrotor in several coupled ways. It alters rotor thrust and
+    torque, increases aerodynamic drag on the airframe, and causes blade flapping. Above
+    a modest relative wind speed, models built for hover no longer describe the
+    vehicle accurately~\cite{bisheban2018geometric}. Measuring or predicting the
+    wind field around buildings is itself difficult. Both fixed anemometer stations and
+    computational fluid dynamics struggle to capture the airflow behind buildings~\cite{basawanal2025ultrasonic}.
+    High-fidelity simulation, such as direct
+    numerical simulation and large-eddy simulation (LES), can resolve such flows~\cite{lamballais2006dles}, 
+    but it is computationally demanding. Even in
+    industrial LES, the coarse unstructured grids that practical problems allow
+    capture only a small fraction of the turbulent energy spectrum
+    ~\cite{laurence2006industrial}. This cost makes LES
+    impractical for the many repeated flight simulations needed to evaluate a
+    controller statistically. Researchers have therefore looked for reduced-order
+    alternatives. One is an analytical model of space--time velocity correlations,
+    built on random-sweeping theory, which agreed well with LES data from a large
+    wind farm~\cite{lukassen2018spacetime}. Another is physics-informed neural
+    networks, which have reconstructed turbine inflow fields from sparse
+    simulation data in much less time than conventional numerical solvers
+    \cite{cobelli2023pinn}. Both, however, were developed for wind farms and not
+    for flight simulation. Stochastic wind models are a lighter option still.
+    Ornstein--Uhlenbeck (OU) processes driven by turbulence intensity (TI)
+    reproduce realistic short-term fluctuations around a mean wind
+    \cite{arenas-lópez_badaoui_2020}. Markov chains can represent abrupt switching
+    between turbulence regimes, and Monte Carlo sampling turns these models into
+    large sets of wind realizations at low computational cost\cite{shamshad_bawadi_wanhussin_majid_sanusi_2005}.
+    The mean wind that drives such models can come from the ERA5 reanalysis. ERA5 has been used to
+    describe hazardous low-level wind shear at Chinese airports
+    \cite{lei2022era5}, and its wind speeds agree closely with radiosonde
+    observations~\cite{priyatikanto2026seeing}.
+
+    Two broad methods exist for rejecting wind disturbances on multirotors. The
+    first is \emph{estimation-based}: the disturbance is inferred from the
+    vehicle's own motion, with no extra hardware. Disturbance observers (DOBs)
+    compare measured acceleration with the response predicted by a nominal model
+    and feed the difference back as a compensating command. This approach has
+    proved robust for acceleration control of multirotors \cite{lee_robust_2016}.
+    More recent designs add an observer to learning-based or nonlinear
+    controllers. One example is a hybrid low-pass and exponential-moving-average
+    observer inside a cascaded TD3--PID controller, which improved trajectory
+    tracking under wind in both simulation and real flight tests
+    \cite{zhang2026td3}. Another is an observer-based feedback-linearization
+    attitude controller that greatly reduced error spread and improved
+    signal-to-noise ratio under noisy sensors~\cite{ermeydan2024observer}. Active
+    disturbance rejection control (ADRC) handles wind and model uncertainty
+    together as one lumped disturbance. A fractional-order linear ADRC, tuned with
+    an improved sparrow search algorithm, outperformed both PID and standard LADRC
+    in simulation and in experiments~\cite{song2022foladrc}. Feeding the
+    extended-state observer inputs that account for rotor lag and measurement delay
+    cut set-point position error substantially compared with a PID tuned to the
+    same requirements. The cost was lower tolerance to rotor lag and delay that
+    the model does not capture~\cite{dao2026adrc}. For a hexarotor in the
+    turbulent atmospheric boundary layer, a nonlinear DOB combined with PSO-tuned
+    nonsingular fast terminal sliding-mode control gave accurate translational and
+    rotational tracking~\cite{ilyas2025nftsmc}. That evaluation, however, used the
+    Dryden turbulence model~\cite{ilyas2025nftsmc}, which treats turbulence as a
+    stationary process. Geometric adaptive control with online
+    neural networks has also been shown to reject unstructured wind effects with
+    bounded tracking error~\cite{bisheban2018geometric}. Because these observers infer the disturbance from the vehicle's measured
+    response, their estimate depends on how well the model and the measurements
+    line up: a mismatch between the command and the delayed, rotor-filtered
+    measurement enters the disturbance estimate and limits the usable observer
+    bandwidth~\cite{dao2026adrc}.
+
+    The second method is \emph{sensing-based}: the relative airflow is measured
+    directly and converted into a disturbance force through a model of the wind's effect on
+    the vehicle, such as aerodynamic drag~\cite{bisheban2018geometric}.
+    Lightweight ultrasonic anemometers, such as the 50-g TriSonica Mini, make this
+    possible on small drones~\cite{basawanal2025ultrasonic}. Wind-tunnel studies show that drone-mountable ultrasonic sensors can
+    measure airspeed and direction adequately within certain orientation ranges
+    and can even resolve vortex shedding in turbulent wakes
+    \cite{basawanal2025ultrasonic}. Thielicke \emph{et al.}\ developed a
+    lightweight drone to carry an industry-standard precision sonic anemometer.
+    Propeller-induced flow deflected the measured air, but data fusion largely
+    compensated for it. Against a bistatic lidar in highly turbulent conditions,
+    the system kept wind-speed bias within a few percent
+    \cite{thielicke2021sonic}. In a joust configuration, post-flight corrections
+    cut wind-direction errors from 50 to over \SI{120}{\degree} down to
+    20--\SI{30}{\degree}. Speed errors were smallest at low turbulence intensity
+    and high relative wind speed~\cite{hollenbeck2025joust}. In other words, the
+    turbulence a delivery drone most needs to reject is also where airborne wind
+    sensing is least reliable. Direct sensing has costs, though. Payload weight is a critical constraint
+    for drones, and compact 3D ultrasonic sensors such as the TriSonica Mini are
+    relatively expensive~\cite{basawanal2025ultrasonic}. Wind-tunnel experiments
+    on a fixed-wing micro UAV show that extra operating weight shifts the required
+    flight speeds and shortens endurance, because energy use is very sensitive to
+    vehicle mass~\cite{dziewonski2026energy}. It is therefore
+    unclear whether measuring the wind directly pays off, once the sensor's
+    penalties are counted, compared with estimating it algorithmically.
+
+    In practice, the position, velocity and attitude fed to the controller come
+    from fusing GNSS and inertial measurements, so that each system compensates for
+    the other's weaknesses~\cite{yin2023eskf}. The error-state Kalman filter (ESKF) is widely
+    used for this because its error state stays small and close to linear, which
+    improves accuracy over a classical EKF \cite{yin2023eskf}. Further gains have
+    come from Rauch--Tung--Striebel smoothing \cite{yin2023eskf}, adaptive
+    switching between EKF and ESKF in an interacting multi-filter framework
+    \cite{zhang2026imf}, and consistency-preserving transformations of the error
+    state~\cite{tian2025teskf}. Because the controller acts on these estimates
+    rather than on the true state, a fair comparison of disturbance-rejection
+    strategies has to include the navigation loop.
+
+    Despite all these previous works, few studies compare estimation-based and
+    sensing-based wind rejection directly, on the same vehicle, under identical
+    stochastic urban wind, and with realistic GNSS/INS navigation in the loop.
+    Observer-based designs are often tested under stationary turbulence, such as
+    the Dryden model~\cite{ilyas2025nftsmc}, rather than urban wind whose
+    turbulence regime changes over time. Drone anemometer studies, meanwhile,
+    focus on measurement accuracy rather than closed-loop flight control
+    \cite{basawanal2025ultrasonic,thielicke2021sonic,hollenbeck2025joust}. This
+    paper addresses that gap with a simulation study of two PX4 X500 quadrotors
+    \cite{px4x500} flying a $\sim$\SI{2}{km} urban delivery route at
+    \SI{3.4}{m/s} and \SI{10}{m} altitude. Drone~A uses PD control with a DOB, and
+    Drone~B uses PD control with TriSonica-based airflow measurement. The main
+    contributions are:
+    \begin{enumerate}
+    \item \textbf{A low-cost turbulence generator for urban wind.} Mean wind
+    from ERA5 reanalysis \cite{hersbach2020era5} and PNNL data
+    is combined with a Markov chain over turbulence-intensity states\cite{mikhail_pekour_berg_2016}, sampled
+    by Monte Carlo, to drive an OU fluctuation model. The result is
+    three-component ($U$, $V$, $W$) turbulent wind at modest computational
+    cost.
+    \item \textbf{A dual-drone closed-loop framework.} Both drones use a 6-DOF
+    model with synthetic IMU (\SI{100}{Hz}) and GNSS (\SI{10}{Hz})
+    measurements fused by an ESKF, so the two disturbance-rejection methods are
+    compared under identical wind and navigation conditions.
+    \item \textbf{A comparison of estimation- and sensing-based wind
+    rejection.} Trajectory tracking, navigation accuracy and attitude stability
+    of the two drones are evaluated with root-mean-square error (RMSE) metrics,
+    showing the trade-off between the two approaches.
+    \end{enumerate}
+
+    The rest of this paper is organized as follows. Section~\ref{sec:methods}
+    describes the wind generation method and the dual-drone framework.
+    Section~\ref{sec:sim} presents the simulation setup.
+    Section~\ref{sec:results} discusses the results, and
+    Section~\ref{sec:conclusion} concludes the paper and outlines its
+    limitations.
+
+    \section{Methods}\label{sec:methods}
+
+    The proposed method integrates the stochastic wind generation with the quadrotor flight simulation to investigate the effects of atmospheric turbulence on the drone’s navigation and flight stability. As shown from Fig. X, the stochastic turbulence wind used the data from ERA5 background wind and Pacific Northwest National Laboratory (PNNL) turbulence measurements as the characteristics of atmospheric wind conditions. The data is later used in a process which involves using Markov chain combined with Monte Carlo sampling to generate time-varying turbulence intensity (TI). The TI is used in the Ornstein–Uhlenbeck (OU) process to generate temporally correlated wind fluctuations. These fluctuations are subsequently combined with the background wind to reconstruct three-dimensional wind velocity components U, V, and W. 
+    Later, the generated turbulence wind data is incorporated into a six-degree-of-freedom (6-DOF) quadrotor simulation. This simulation consists of two drones equipped with different control configurations. The first drone is equipped with PD control and a disturbance observer (DOB) while another one is equipped with PD control with Trisonica wind sensing. Both of them are evaluated under identical wind conditions and reference trajectories with the purpose of comparing their navigation performance and flight stability. 
+
+    \begin{figure}[!htbp]
+        \centering
+        \includegraphics[width=\columnwidth]
+        {Wind + Drone Sim _ Diagram.drawio.drawio.png}
+        \caption{Overall framework for wind turbulence 
+        generation and dual-drone simulation.}
+        \label{fig:overall_framework}
+    \end{figure}
+
+    \subsection{Stochastic Wind Turbulence Generation}
+    \subsubsection{Wind Data Acquisition and Pre processing}
+
+     This research employs ERA5 reanalysis dataset \cite{ecmwf_2018} and Pacific Northwest National Laboratory (PNNL) \cite{mikhail_pekour_berg_2016} to 
+    characterize the background wind and stochastic turbulence behavior respectively. The location of the obtained ERA5 data is located at The Peak, Phnom Penh, Cambodia 
+    with the latitude of 11.55293° N and Longitude of 104.93826° E. The selected data acquisition have a temporal resolution of one hour, with its period extends from 27 October to 29 November 2026. 
+    With the height reference between 10m to 100m, it allows the variation of background wind with altitude to be considered, especially, for such location with high-rise building like The Peak complex.
+
+    Following the mean wind speed definition in \cite{arenas-lópez_badaoui_2020},
+    the horizontal background wind components at the reference
+    height are calculated as follows:
+
+    \begin{equation}
+    \bar{u}_{\mathrm{ref}} =
+    \frac{1}{N}\sum_{i=1}^{N}u_i
+    \label{eq:mean_u}
+    \end{equation}
+
+    \begin{equation}
+    \bar{v}_{\mathrm{ref}} =
+    \frac{1}{N}\sum_{i=1}^{N}v_i
+    \label{eq:mean_v}
+    \end{equation}
+
+    where $N$ denotes the number of valid ERA5 observations.
+    The wind components $u_i$ and $v_i$ represent the eastward
+    and northward wind velocity, respectively.
+
+    Since the selected ERA5 single-level dataset does not
+    provide vertical wind velocity at the selected heights,
+    the mean vertical background wind component is assumed
+    to be zero as
+
+    \begin{equation}
+    \bar{w}_{\mathrm{ref}} = 0
+    \label{eq:mean_w}
+    \end{equation}
+
+    To account for vertical wind fluctuations and short-term
+    turbulence behavior that cannot be resolved by the selected
+    ERA5 dataset, this research employs high-frequency wind
+    measurements obtained from a PNNL sonic anemometer at a
+    height of 10 m. A 5-minute segment was extracted from a
+    full day of wind measurements recorded at a sampling
+    frequency of 20~Hz. The extracted data contain three
+    directional wind velocity components, $u$, $v$, and $w$,
+    which are subsequently used for turbulence characterization.
+
+    Before utilization, the basic quality control was used to remove invalid measurements including non-finite values, and measurements equal to 99.99. Later, the wind data was segmented into 10 second blocks with around 200 samples per block and with a sampling frequency of 20~Hz. The segmented data were then evaluated and any blocks contains fewer than 80\% of the expected samples were discarded to ensure data completeness. The remaining blocks were then used to calculate the mean three-dimensional wind speed, directional mean wind components,
+    standard deviations (STD), and turbulence intensities (TI).
+    Within the $k$th block of each PNNL observation, the
+    instantaneous three-dimensional wind speed
+    $V_{\mathrm{PNNL}}(k,i)$ and mean three-dimensional
+    wind speed $\bar{V}_{\mathrm{PNNL}}(k)$ are calculated as
+
+    \begin{equation}
+    V_{\mathrm{PNNL}}(k,i) =
+    \sqrt{u(k,i)^2+v(k,i)^2+w(k,i)^2}
+    \label{eq:horizontal_speed}
+    \end{equation}
+
+    \begin{equation}
+    \bar{V}_{\mathrm{PNNL}}(k) =
+    \frac{1}{n_k}\sum_{i=1}^{n_k}
+    V_{\mathrm{PNNL}}(k,i)
+    \label{eq:pnnl_mean_horizontal_speed}
+    \end{equation}
+
+    where $u(k,i)$, $v(k,i)$, and $w(k,i)$ represent the
+    eastward, northward, and vertical wind velocity
+    components, respectively. Following the mean wind speed definition in \cite[Eq.~(2)]{arenas-lópez_badaoui_2020}, which is adapted in
+    Eq.~\eqref{eq:pnnl_mean_horizontal_speed}, the same
+    definition is used to calculate the mean northward
+    wind component $\bar{v}_{\mathrm{PNNL}}(k)$,
+    the mean eastward wind component
+    $\bar{u}_{\mathrm{PNNL}}(k)$, and the mean vertical
+    wind component $\bar{w}_{\mathrm{PNNL}}(k)$
+    within each block.
+
+    \begin{equation}
+    \bar{v}_{\mathrm{PNNL}}(k) =
+    \frac{1}{n_k}\sum_{i=1}^{n_k}
+    v_{\mathrm{PNNL}}(k,i)
+    \label{eq:pnnl_mean_speed}
+    \end{equation}
+
+    \begin{equation}
+    \bar{u}_{\mathrm{PNNL}}(k) =
+    \frac{1}{n_k}\sum_{i=1}^{n_k}
+    u_{\mathrm{PNNL}}(k,i)
+    \label{eq:pnnl_mean_u}
+    \end{equation}
+
+    \begin{equation}
+    \bar{w}_{\mathrm{PNNL}}(k) =
+    \frac{1}{n_k}\sum_{i=1}^{n_k}
+    w_{\mathrm{PNNL}}(k,i)
+    \label{eq:pnnl_mean_w}
+    \end{equation}
+
+    In Eqs.~\eqref{eq:pnnl_mean_horizontal_speed},
+    \eqref{eq:pnnl_mean_speed},
+    \eqref{eq:pnnl_mean_u}, and
+    \eqref{eq:pnnl_mean_w} above, $k$ denotes the time block index,
+    $i$ represents the sample index within each block,
+    and $n_k$ is the number of valid observations
+    within the $k$th block. The obtained
+    $\bar{u}_{\mathrm{PNNL}}(k)$,
+    $\bar{v}_{\mathrm{PNNL}}(k)$, and
+    $\bar{w}_{\mathrm{PNNL}}(k)$ are later used to
+    calculate the corresponding sample standard
+    deviations $\sigma_{u,\mathrm{PNNL}}(k)$,
+    $\sigma_{v,\mathrm{PNNL}}(k)$, and
+    $\sigma_{w,\mathrm{PNNL}}(k)$ by adapting the
+    definition in \cite[Eq.~(4)]{arenas-lópez_badaoui_2020} as
+
+    \begin{equation}
+    \sigma_{u,\mathrm{PNNL}}(k) =
+    \sqrt{
+    \frac{1}{n_k-1}
+    \sum_{i=1}^{n_k}
+    \left(u_{\mathrm{PNNL}}(k,i)-
+    \bar{u}_{\mathrm{PNNL}}(k)\right)^2
+    }
+    \label{eq:pnnl_std}
+    \end{equation}
+
+    \begin{equation}
+    \sigma_{v,\mathrm{PNNL}}(k) =
+    \sqrt{
+    \frac{1}{n_k-1}
+    \sum_{i=1}^{n_k}
+    \left(v_{\mathrm{PNNL}}(k,i)-
+    \bar{v}_{\mathrm{PNNL}}(k)\right)^2
+    }
+    \label{eq:pnnl_std_v}
+    \end{equation}
+
+    \begin{equation}
+    \sigma_{w,\mathrm{PNNL}}(k) =
+    \sqrt{
+    \frac{1}{n_k-1}
+    \sum_{i=1}^{n_k}
+    \left(w_{\mathrm{PNNL}}(k,i)-
+    \bar{w}_{\mathrm{PNNL}}(k)\right)^2
+    }
+    \label{eq:pnnl_std_w}
+    \end{equation}
+
+    The calculated $\sigma_{u,\mathrm{PNNL}}(k)$,
+    $\sigma_{v,\mathrm{PNNL}}(k)$, and
+    $\sigma_{w,\mathrm{PNNL}}(k)$ are used together with
+    the mean three-dimensional wind speed
+    $\bar{V}_{\mathrm{PNNL}}(k)$ to calculate the turbulence
+    intensities of the eastward, northward, and vertical wind
+    components. The equations are formed by
+    adapting the TI definition presented in
+    \cite[Eq.~(3)]{arenas-lópez_badaoui_2020} as
+
+    \begin{equation}
+    \mathrm{TI}_{u,\mathrm{PNNL}}(k) =
+    \frac{\sigma_{u,\mathrm{PNNL}}(k)}
+    {\bar{V}_{\mathrm{PNNL}}(k)}
+    \label{eq:pnnl_ti}
+    \end{equation}
+
+    \begin{equation}
+    \mathrm{TI}_{v,\mathrm{PNNL}}(k) =
+    \frac{\sigma_{v,\mathrm{PNNL}}(k)}
+    {\bar{V}_{\mathrm{PNNL}}(k)}
+    \label{eq:pnnl_ti_v}
+    \end{equation}
+
+    \begin{equation}
+    \mathrm{TI}_{w,\mathrm{PNNL}}(k) =
+    \frac{\sigma_{w,\mathrm{PNNL}}(k)}
+    {\bar{V}_{\mathrm{PNNL}}(k)}
+    \label{eq:pnnl_ti_w}
+    \end{equation}
+
+    where $\mathrm{TI}_{u,\mathrm{PNNL}}(k)$,
+    $\mathrm{TI}_{v,\mathrm{PNNL}}(k)$, and
+    $\mathrm{TI}_{w,\mathrm{PNNL}}(k)$ represent the
+    turbulence intensities of the eastward, northward,
+    and vertical wind components, respectively, within
+    the $k$th block. The obtained three directional
+    turbulence intensity sequences are subsequently
+    used to determine their respective classification
+    thresholds, turbulence states, and transition
+    probability matrices.
+
+    %-----------------< 2.1.2 >-------------------------------
+    \subsubsection{Markov Chain and Transition Probability Estimation}
+    In this process, the obtained three directional PNNL
+    turbulence intensity sequences are first used to determine
+    their respective classification thresholds. Based on these
+    thresholds, each directional turbulence intensity sequence
+    is categorized into three different turbulence conditions.
+    The transitions between consecutive states are then counted,
+    and pseudo-count smoothing is applied to construct the
+    corresponding transition probability matrices. The overall
+    process is illustrated in Fig.~\ref{fig:markov_flowchart}.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.65\linewidth]
+        {Construct Markov Chain Estimate Transition Probability Matrix.drawio.png}
+        \caption{Flowchart of Markov chain construction
+        and transition probability estimation.}
+        \label{fig:markov_flowchart}
+    \end{figure}
+
+
+    The obtained directional PNNL turbulence intensity
+    sequences are subsequently categorized into three
+    different TI ranges. For each wind direction, the
+    classification ranges are established using the
+    corresponding minimum and maximum turbulence
+    intensity values as
+
+    \begin{equation}
+    TI_{u,\min} =
+    \min_{1\leq k\leq K}
+    \left\{TI_{u,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_min_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{u,\max} =
+    \max_{1\leq k\leq K}
+    \left\{TI_{u,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_max_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,\min} =
+    \min_{1\leq k\leq K}
+    \left\{TI_{v,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_min_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,\max} =
+    \max_{1\leq k\leq K}
+    \left\{TI_{v,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_max_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,\min} =
+    \min_{1\leq k\leq K}
+    \left\{TI_{w,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_min_w}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,\max} =
+    \max_{1\leq k\leq K}
+    \left\{TI_{w,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_max_w}
+    \end{equation}
+
+    where $K$ represents the total number of valid time
+    blocks. From the obtained minimum and maximum
+    turbulence intensity values, the corresponding
+    interval widths for the eastward, northward, and
+    vertical turbulence intensities are calculated as
+
+    \begin{equation}
+    \Delta TI_u =
+    \frac{TI_{u,\max}-TI_{u,\min}}{3}
+    \label{eq:ti_interval_u}
+    \end{equation}
+
+    \begin{equation}
+    \Delta TI_v =
+    \frac{TI_{v,\max}-TI_{v,\min}}{3}
+    \label{eq:ti_interval_v}
+    \end{equation}
+
+    \begin{equation}
+    \Delta TI_w =
+    \frac{TI_{w,\max}-TI_{w,\min}}{3}
+    \label{eq:ti_interval_w}
+    \end{equation}
+
+    The obtained interval widths are subsequently used
+    to determine the lower and upper classification
+    thresholds for each directional turbulence intensity as
+
+    \begin{equation}
+    TI_{u,L}=TI_{u,\min}+\Delta TI_u
+    \label{eq:ti_lower_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{u,H}=TI_{u,\min}+2\Delta TI_u
+    \label{eq:ti_upper_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,L}=TI_{v,\min}+\Delta TI_v
+    \label{eq:ti_lower_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,H}=TI_{v,\min}+2\Delta TI_v
+    \label{eq:ti_upper_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,L}=TI_{w,\min}+\Delta TI_w
+    \label{eq:ti_lower_w}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,H}=TI_{w,\min}+2\Delta TI_w
+    \label{eq:ti_upper_w}
+    \end{equation}
+
+    The calculated directional thresholds are subsequently
+    utilized to classify each directional turbulence
+    intensity within each time block into its corresponding
+    turbulence state as
+
+    \begin{equation}
+    S_{u,k} =
+    \begin{cases}
+    1, & TI_{u,\mathrm{PNNL}}(k)<TI_{u,L},\\
+    2, & TI_{u,L}\leq TI_{u,\mathrm{PNNL}}(k)\leq TI_{u,H},\\
+    3, & TI_{u,\mathrm{PNNL}}(k)>TI_{u,H}.
+    \end{cases}
+    \label{eq:state_classification_u}
+    \end{equation}
+
+    \begin{equation}
+    S_{v,k} =
+    \begin{cases}
+    1, & TI_{v,\mathrm{PNNL}}(k)<TI_{v,L},\\
+    2, & TI_{v,L}\leq TI_{v,\mathrm{PNNL}}(k)\leq TI_{v,H},\\
+    3, & TI_{v,\mathrm{PNNL}}(k)>TI_{v,H}.
+    \end{cases}
+    \label{eq:state_classification_v}
+    \end{equation}
+
+    \begin{equation}
+    S_{w,k} =
+    \begin{cases}
+    1, & TI_{w,\mathrm{PNNL}}(k)<TI_{w,L},\\
+    2, & TI_{w,L}\leq TI_{w,\mathrm{PNNL}}(k)\leq TI_{w,H},\\
+    3, & TI_{w,\mathrm{PNNL}}(k)>TI_{w,H}.
+    \end{cases}
+    \label{eq:state_classification_w}
+    \end{equation}
+
+    where $S_{u,k}$, $S_{v,k}$, and $S_{w,k}$ represent
+    the turbulence states of the eastward, northward,
+    and vertical wind components within the $k$th time
+    block, respectively. States 1, 2, and 3 represent
+    low, moderate, and high turbulence conditions.
+    For each directional Markov chain, a state can
+    remain unchanged or transition to another state
+    with a corresponding transition probability,
+    as illustrated in Fig.~\ref{fig:markov_chain}.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.65\linewidth]
+        {MarkovChain.drawio (1).png}
+        \caption{Three-state Markov chain representation
+        of turbulence conditions.}
+        \label{fig:markov_chain}
+    \end{figure}
+
+    To estimate the transition probabilities, the
+    transitions between turbulence states in consecutive
+    valid time blocks are first counted for each directional
+    turbulence intensity sequence. Pseudo-count smoothing
+    is then applied, followed by row-wise normalization
+    to obtain the corresponding transition probability
+    matrices, following the general matrix structure
+    $\mathbf{P}$ as
+
+    \begin{equation}
+    \mathbf{P} =
+    \begin{bmatrix}
+    P_{11} & P_{12} & P_{13}\\
+    P_{21} & P_{22} & P_{23}\\
+    P_{31} & P_{32} & P_{33}
+    \end{bmatrix}
+    \label{eq:transition_matrix}
+    \end{equation}
+
+    where $P_{ij}$ represents the probability of
+    transitioning from the current turbulence state
+    $i$ to the subsequent turbulence state $j$.
+    This general matrix structure is applied separately
+    to the eastward, northward, and vertical turbulence
+    intensity sequences to obtain their respective
+    transition probability matrices $\mathbf{P}_u$,
+    $\mathbf{P}_v$, and $\mathbf{P}_w$, with each row
+    of each matrix satisfying
+
+    \begin{equation}
+    \sum_{j=1}^{3}P_{ij}=1.
+    \label{eq:probability_sum}
+    \end{equation}
+
+    For each directional Markov chain, the representative
+    TI value of each turbulence state is calculated by
+    averaging the corresponding directional turbulence
+    intensities within that state. These representative
+    values, together with their respective transition
+    probability matrices, are subsequently used to generate
+    the three directional TI sequences through Monte Carlo
+    sampling using a shared random number at each
+    simulation time step.
+
+    %-----------------< 2.1.3 >-------------------------------
+    \subsubsection{Monte Carlo-Based Turbulence Intensity Generation}
+    In this process, the initial directional turbulence
+    states, simulation duration, and time interval are
+    first determined as illustrated in
+    Fig.~\ref{fig:monte_carlo_flowchart}. The subsequent
+    directional turbulence states are randomly generated
+    based on their respective transition probabilities
+    using a shared random number. Each generated state
+    is then assigned its corresponding representative
+    directional TI value.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.80\linewidth]
+        {Monte Carlo-Based Markov TI Generation.drawio.png}
+        \caption{Flowchart of Monte Carlo-based
+        turbulence intensity generation.}
+        \label{fig:monte_carlo_flowchart}
+    \end{figure}
+
+    The initial directional turbulence states are
+    determined using the stationary probability
+    distributions of their respective Markov chains.
+    The general stationary probability distribution
+    is expressed as
+
+    \begin{equation}
+    \boldsymbol{\pi} =
+    \begin{bmatrix}
+    \pi_1 & \pi_2 & \pi_3
+    \end{bmatrix}
+    \label{eq:stationary_distribution}
+    \end{equation}
+
+    which satisfies
+
+    \begin{equation}
+    \boldsymbol{\pi}\mathbf{P} = \boldsymbol{\pi},
+    \qquad
+    \sum_{i=1}^{3}\pi_i = 1.
+    \label{eq:stationary_condition}
+    \end{equation}
+
+    This general definition is applied separately to
+    the transition probability matrices $\mathbf{P}_u$,
+    $\mathbf{P}_v$, and $\mathbf{P}_w$ to obtain their
+    respective stationary probability distributions
+    $\boldsymbol{\pi}_u$, $\boldsymbol{\pi}_v$, and
+    $\boldsymbol{\pi}_w$.
+
+    The initial directional turbulence states are then
+    randomly selected based on their respective
+    stationary probabilities. After selecting the
+    initial states, the subsequent directional
+    turbulence states are generated throughout the
+    simulation period. The number of simulation time
+    steps is calculated as
+
+    \begin{equation}
+    N_{\mathrm{sim}} =
+    \frac{T_{\mathrm{sim}}}{\Delta t}
+    \label{eq:simulation_steps}
+    \end{equation}
+
+    where $T_{\mathrm{sim}}$ represents the total
+    simulation duration and $\Delta t$ represents
+    the time interval. The simulation time interval
+    is set to 10 seconds since the PNNL turbulence
+    intensity was calculated using 10-second time
+    blocks. After that, the research determines the
+    directional turbulence states at each subsequent
+    time step using Monte Carlo sampling.
+
+    At each time step, a single uniformly distributed
+    random number $r_k$ between 0 and 1 is independently
+    generated. The same random number is then compared
+    with the corresponding rows of the three cumulative
+    transition probability matrices based on their
+    respective current turbulence states. The general
+    state transition procedure is expressed as
+
+    \begin{equation}
+    S_{k+1} =
+    \begin{cases}
+    1, & 0 \leq r_k < P_{i1},\\
+    2, & P_{i1} \leq r_k < P_{i1}+P_{i2},\\
+    3, & P_{i1}+P_{i2} \leq r_k \leq 1.
+    \end{cases}
+    \label{eq:monte_carlo_sampling}
+    \end{equation}
+
+    where $i$ represents the current turbulence state
+    of the corresponding directional Markov chain.
+    This general procedure is applied separately to
+    the three directional Markov chains using the same
+    random number $r_k$ to determine their subsequent
+    turbulence states $S_{u,k+1}$, $S_{v,k+1}$, and
+    $S_{w,k+1}$.
+
+    This process is repeated until it reaches the
+    predefined number of simulation time steps.
+    Each generated directional turbulence state is
+    then assigned its corresponding representative
+    TI value as
+
+    \begin{equation}
+    TI_{u,\mathrm{sim}}(k) =
+    TI_{u,\mathrm{rep}}(S_{u,k})
+    \label{eq:ti_sim_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,\mathrm{sim}}(k) =
+    TI_{v,\mathrm{rep}}(S_{v,k})
+    \label{eq:ti_sim_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,\mathrm{sim}}(k) =
+    TI_{w,\mathrm{rep}}(S_{w,k})
+    \label{eq:ti_sim_w}
+    \end{equation}
+
+    where $TI_{u,\mathrm{rep}}(S_{u,k})$,
+    $TI_{v,\mathrm{rep}}(S_{v,k})$, and
+    $TI_{w,\mathrm{rep}}(S_{w,k})$ represent the
+    representative directional TI values of their
+    respective generated turbulence states.
+    The generated three directional TI sequences are
+    then used as inputs to the Ornstein--Uhlenbeck
+    model to generate time-correlated wind turbulence
+    fluctuations.\\
+
+    %-----------------< 2.1.4 >-------------------------------
+    \subsubsection{OU (Ornstein--Uhlenbeck)-Based Turbulence Fluctuation Generation}
+
+    This process describes how OU-based turbulence
+    fluctuations are generated, as illustrated in
+    Fig.~\ref{fig:ou_flowchart}. The generated three
+    directional TI sequences and the ERA5 reference
+    three-dimensional wind speed are used to determine
+    the corresponding turbulence standard deviations
+    of the $u$, $v$, and $w$ components.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.65\linewidth]
+        {OU-Based Turbulence Fluctuation Generation and Wind Component Reconstruction.drawio (2).png}
+        \caption{Flowchart of OU-based turbulence
+        fluctuation generation.}
+        \label{fig:ou_flowchart}
+    \end{figure}
+
+    The ERA5 reference three-dimensional wind speed
+    is determined using the background wind components
+    obtained in Eqs.~\eqref{eq:mean_u},
+    \eqref{eq:mean_v}, and \eqref{eq:mean_w} as
+
+    \begin{equation}
+    \bar{V}_{\mathrm{ERA5}} =
+    \sqrt{\bar{u}_{\mathrm{ref}}^2 +
+        \bar{v}_{\mathrm{ref}}^2 +
+        \bar{w}_{\mathrm{ref}}^2}
+    \label{eq:era5_mean_horizontal}
+    \end{equation}
+
+    By adapting the relationship between turbulence
+    intensity and wind speed standard deviation
+    presented in \cite{arenas-lópez_badaoui_2020}, the turbulence
+    standard deviations of the $u$, $v$, and $w$
+    components at each time step are calculated as
+
+    \begin{equation}
+    \sigma_u(k) =
+    \mathrm{TI}_{u,\mathrm{sim}}(k)
+    \cdot \bar{V}_{\mathrm{ERA5}}
+    \label{eq:ou_sigma_u}
+    \end{equation}
+
+    \begin{equation}
+    \sigma_v(k) =
+    \mathrm{TI}_{v,\mathrm{sim}}(k)
+    \cdot \bar{V}_{\mathrm{ERA5}}
+    \label{eq:ou_sigma_v}
+    \end{equation}
+
+    \begin{equation}
+    \sigma_w(k) =
+    \mathrm{TI}_{w,\mathrm{sim}}(k)
+    \cdot \bar{V}_{\mathrm{ERA5}}
+    \label{eq:ou_sigma_w}
+    \end{equation}
+
+    where $\sigma_u(k)$, $\sigma_v(k)$, and
+    $\sigma_w(k)$ represent the target turbulence
+    standard deviations of the eastward, northward,
+    and vertical wind components, respectively,
+    at the $k$th simulation time step.
+
+    The Ornstein--Uhlenbeck process is employed to
+    generate stochastic wind fluctuations while
+    maintaining temporal correlation between
+    consecutive time steps. Following the standard
+    OU model presented in \cite[Eq.~(7)]{arenas-lópez_badaoui_2020},
+    the continuous-time process is expressed as
+
+    \begin{equation}
+    dX_t = -\alpha X_t dt + \theta dW_t
+    \label{eq:ou_continuous}
+    \end{equation}
+
+    where $X_t$ represents the turbulence fluctuation,
+    $\alpha$ represents the mean-reversion coefficient,
+    $\theta$ represents the diffusion coefficient,
+    and $W_t$ represents the Wiener process.
+    To determine the parameters of the OU process,
+    the mean-reversion coefficient $\alpha$ is
+    calculated using the turbulence correlation
+    time $\tau$ as
+
+    \begin{equation}
+    \alpha = \frac{1}{\tau}
+    \label{eq:ou_alpha}
+    \end{equation}
+
+    Following the stationary variance of the OU
+    process presented in \cite[Eq.~(10)]{arenas-lópez_badaoui_2020},
+    the relationship between the target turbulence
+    standard deviation and the OU coefficients
+    for constant $\alpha$ and $\theta$ is expressed as
+
+    \begin{equation}
+    \sigma^2 = \frac{\theta^2}{2\alpha}
+    \label{eq:ou_variance}
+    \end{equation}
+
+    By rearranging Eq.~\eqref{eq:ou_variance} and
+    using the previously obtained directional
+    turbulence standard deviations, the diffusion
+    coefficients of the three wind components
+    are calculated as
+
+    \begin{equation}
+    \theta_u(k) = \sigma_u(k)\sqrt{2\alpha}
+    \label{eq:ou_theta_u}
+    \end{equation}
+
+    \begin{equation}
+    \theta_v(k) = \sigma_v(k)\sqrt{2\alpha}
+    \label{eq:ou_theta_v}
+    \end{equation}
+
+    \begin{equation}
+    \theta_w(k) = \sigma_w(k)\sqrt{2\alpha}
+    \label{eq:ou_theta_w}
+    \end{equation}
+
+    where $\theta_u(k)$, $\theta_v(k)$, and
+    $\theta_w(k)$ represent the diffusion coefficients
+    of the eastward, northward, and vertical wind
+    components, respectively, at the $k$th
+    simulation time step.
+
+    Before generating the turbulence fluctuations,
+    the initial condition of the OU process is
+    determined. Following the stationary initial
+    condition presented in
+    \cite[Remark~1]{arenas-lópez_badaoui_2020}, the initial
+    turbulence fluctuation is sampled from a
+    normal distribution based on the initial
+    OU coefficients as
+
+    \begin{equation}
+    X_0 \sim \mathcal{N}
+    \left(0,\frac{\theta^2(0)}{2\alpha}\right)
+    \label{eq:ou_initial_distribution}
+    \end{equation}
+
+    Using the relationship between the turbulence
+    standard deviation and the OU coefficients
+    in Eq.~\eqref{eq:ou_variance}, the initial
+    turbulence fluctuation can be generated as
+
+    \begin{equation}
+    X_0 = \sigma(0)\cdot\xi_{\mathrm{init}}
+    \label{eq:ou_initial_fluctuation}
+    \end{equation}
+
+    where $\sigma(0)$ represents the initial
+    turbulence standard deviation and
+    $\xi_{\mathrm{init}}$ represents a standard
+    normal random variable, such that
+    $\xi_{\mathrm{init}}\sim\mathcal{N}(0,1)$.
+    This equation is independently applied to
+    each wind component using its corresponding
+    initial turbulence standard deviation to
+    obtain $u'(0)$, $v'(0)$, and $w'(0)$.
+
+    The analytical solution of the continuous-time
+    OU process for constant coefficients,
+    following \cite[Eq.~(8)]{arenas-lópez_badaoui_2020},
+    is expressed as
+
+    \begin{equation}
+    X_t = X_0 e^{-\alpha t}
+    + \theta \int_0^t e^{-\alpha(t-s)}dW_s
+    \label{eq:ou_analytical}
+    \end{equation}
+
+    To implement the OU process in the simulation,
+    the analytical solution is used to derive the
+    exact discrete-time model following the
+    exact simulation approach presented in
+    \cite{gillespie_1996} as
+
+    \begin{equation}
+    \begin{aligned}
+    X_{k+1} ={}&
+    e^{-\alpha\Delta t}X_k \\
+    &+\theta(k)
+    \sqrt{\frac{1-e^{-2\alpha\Delta t}}{2\alpha}}
+    \xi_k
+    \end{aligned}
+    \label{eq:ou_discrete}
+    \end{equation}
+
+    where $\Delta t$ represents the simulation time
+    interval and $\xi_k$ represents an independently
+    generated standard normal random variable,
+    such that $\xi_k \sim \mathcal{N}(0,1)$.
+    The OU coefficients are assumed to remain
+    constant within each simulation time interval. 
+
+    Following the component-wise application of the OU process presented in \cite{knöller_bagheri_von_olshausen_wilczek_2024},
+    the general discrete-time model in
+    Eq.~\eqref{eq:ou_discrete} is applied separately
+    to the $u$, $v$, and $w$ components.
+
+    First, the initial turbulence fluctuations
+    $u'(0)$, $v'(0)$, and $w'(0)$ obtained using
+    Eq.~\eqref{eq:ou_initial_fluctuation} are used
+    as the starting values of the corresponding
+    OU processes. At each simulation time step,
+    the previous turbulence fluctuation, the
+    corresponding diffusion coefficient, and a
+    new standard normal random variable are used
+    to calculate the turbulence fluctuation at
+    the next time step.
+
+    By substituting the corresponding directional
+    parameters into Eq.~\eqref{eq:ou_discrete},
+    the turbulence fluctuations of the $u$, $v$,
+    and $w$ components are expressed as
+
+    \begin{equation}
+    \begin{aligned}
+    u'(k+1) ={}&
+    e^{-\alpha\Delta t}u'(k) \\
+    &+\theta_u(k)
+    \sqrt{\frac{1-e^{-2\alpha\Delta t}}{2\alpha}}
+    \xi_{u,k}
+    \end{aligned}
+    \label{eq:ou_fluctuation_u}
+    \end{equation}
+
+    \begin{equation}
+    \begin{aligned}
+    v'(k+1) ={}&
+    e^{-\alpha\Delta t}v'(k) \\
+    &+\theta_v(k)
+    \sqrt{\frac{1-e^{-2\alpha\Delta t}}{2\alpha}}
+    \xi_{v,k}
+    \end{aligned}
+    \label{eq:ou_fluctuation_v}
+    \end{equation}
+
+    \begin{equation}
+    \begin{aligned}
+    w'(k+1) ={}&
+    e^{-\alpha\Delta t}w'(k) \\
+    &+\theta_w(k)
+    \sqrt{\frac{1-e^{-2\alpha\Delta t}}{2\alpha}}
+    \xi_{w,k}
+    \end{aligned}
+    \label{eq:ou_fluctuation_w}
+    \end{equation}
+
+    where $\theta_u(k)$, $\theta_v(k)$, and
+    $\theta_w(k)$ are the directional diffusion
+    coefficients obtained in
+    Eqs.~\eqref{eq:ou_theta_u},
+    \eqref{eq:ou_theta_v}, and
+    \eqref{eq:ou_theta_w}, respectively.
+    The random variables $\xi_{u,k}$,
+    $\xi_{v,k}$, and $\xi_{w,k}$ are independently
+    generated from the standard normal distribution
+    at each simulation time step.
+
+    Starting from the initial turbulence fluctuations,
+    Eqs.~\eqref{eq:ou_fluctuation_u},
+    \eqref{eq:ou_fluctuation_v}, and
+    \eqref{eq:ou_fluctuation_w} are recursively
+    applied throughout the simulation period.
+    The resulting turbulence fluctuation sequences
+    are subsequently combined with the ERA5
+    background wind components to reconstruct
+    the three-dimensional wind field.
+
+    Following the decomposition of wind speed into
+    mean wind and turbulence fluctuation presented
+    in \cite[Eq.~(1)]{arenas-lópez_badaoui_2020}, the final wind
+    components are obtained by combining the ERA5
+    background wind components from
+    Eqs.~\eqref{eq:mean_u}, \eqref{eq:mean_v}, and
+    \eqref{eq:mean_w} with the corresponding
+    generated turbulence fluctuations as
+
+    \begin{equation}
+    u(k) = \bar{u}_{\mathrm{ref}} + u'(k)
+    \label{eq:wind_reconstruction_u}
+    \end{equation}
+
+    \begin{equation}
+    v(k) = \bar{v}_{\mathrm{ref}} + v'(k)
+    \label{eq:wind_reconstruction_v}
+    \end{equation}
+
+    \begin{equation}
+    w(k) = \bar{w}_{\mathrm{ref}} + w'(k)
+    \label{eq:wind_reconstruction_w}
+    \end{equation}
+
+    where $u(k)$, $v(k)$, and $w(k)$ represent
+    the reconstructed eastward, northward, and
+    vertical wind components, respectively,
+    at the $k$th simulation time step.
+
+    The resulting three-dimensional wind vector
+    is expressed as
+
+    \begin{equation}
+    \mathbf{V}_{\mathrm{wind}}(k) =
+    \begin{bmatrix}
+    u(k) \\
+    v(k) \\
+    w(k)
+    \end{bmatrix}
+    \label{eq:wind_vector}
+    \end{equation}
+
+    The reconstructed three-dimensional wind time
+    series is subsequently used as the wind
+    disturbance input for the UAV simulation.
+
+    \subsection{UAV Navigation and Wind Rejection}
+
+    In this study, we use two quadrotors to compare two methods of wind rejection in a delivery flight. 
+    The wind in three directions comes from Section 2.1. For Drone A, we use a proportional--derivative (PD) 
+    controller with a disturbance observer (DOB). The DOB is used to estimate the external disturbance. 
+    For Drone B, we use a simulated TriSonica ultrasonic wind sensor to measure the relative airflow. 
+    From this measurement, we can estimate the disturbance. Both drones use the same reference trajectory and 
+    GNSS/INS navigation system under the same wind conditions. The main idea is shown in Fig.~\ref{fig:uav_framework}.
+
+    \begin{figure}[!htbp]
+        \centering
+        \input{figures/fig1.tex}
+        \caption{Paired simulation framework for comparing the two
+        wind rejection methods.}
+        \label{fig:uav_framework}
+    \end{figure}
+
+    \subsubsection{Quadrotor System Model}
+    \indent We use a six-degree-of-freedom (6-DOF) model based on PX4 X500 \cite{px4_2025}. The base mass is 2.0 kg and the assumed total mass is 2.2 kg because we include the sensor and a small delivery payload. The added mass, including four 0.016 kg rotors, is assumed near the centre of mass. The inertia is $J=\operatorname{diag}(0.0238,0.0238,0.0438)\,\mathrm{kg\,m^2}$. The original rotor offset is 0.174 m along both axes (0.246 m from the centre); we use 0.17 m for roll and pitch torque. The motor constant, moment ratio and maximum rotor speed are $8.549\times10^{-6}\,\mathrm{N/(rad/s)^2}$, $0.016\,\mathrm{N\,m/N}$ and 1000 rad/s \cite{px4_2025}. We assume 0.04 s thrust lag and $30^{\circ}$ tilt limit. The Newton--Euler equations are \cite{wang_luo_zeng_meng_2018}:
+
+    \begin{equation}
+    \begin{gathered}\dot{\mathbf{p}} = \mathbf{v},\\ m\dot{\mathbf{v}} = TR\mathbf{e}_{3} + m\mathbf{g} + \mathbf{F}_{D}\end{gathered}
+    \label{eq:1}
+    \end{equation}
+
+    \begin{equation}
+    \begin{gathered}\dot{R} = RS\left( \mathbf{\omega} \right),\\ J\dot{\mathbf{\omega}} = \mathbf{\tau} - \mathbf{\omega} \times \left( J\mathbf{\omega} \right)\end{gathered}
+    \label{eq:2}
+    \end{equation}
+
+    Here p and v are Earth-frame position and velocity, R is the body-to-ENU rotation matrix, m is mass, T is total thrust, $\mathbf e_3=[0,0,1]^T$ and $\mathbf g=[0,0,-9.81]^T\,\mathrm{m/s^2}$. J is the body inertia tensor, $\omega$ is angular velocity, $\tau$ is body torque and $S(\boldsymbol\omega)$ is the cross-product matrix.
+
+    \begin{equation}
+    \mathbf{r} = \mathbf{w} - \mathbf{v},\quad\mathbf{F}_{D} = \frac{1}{2}\rho C_{D}A \lVert \mathbf{r} \rVert \mathbf{r}
+    \label{eq:3}
+    \end{equation}
+
+    Equation~\eqref{eq:3} uses the isotropic quadratic drag model \cite{palomaki_nathan_tyler_rose_michael_sherman_stephan_2017}. w is wind velocity, r is relative airflow, $\rho$ is air density, $C_D$ is drag coefficient and A is effective projected area.\\
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig1.tex}
+    \caption{Dual-drone navigation and wind-rejection framework.}
+    \label{fig:1}
+    \end{figure}
+
+   \subsubsection{GNSS/INS Navigation and State Estimation}
+   \indent We generate simulated inertial measurement unit (IMU) and Global Navigation Satellite System (GNSS) data from the true states. Each drone uses an error-state Kalman filter (ESKF) based on \cite{yin_zhang_guo_ning_wang_lu_2023}. Its nominal state includes position, velocity, attitude, accelerometer bias and gyroscope bias (Fig.~\ref{fig:2}).
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig2.tex}
+    \caption{Synthetic sensor fusion and ESKF architecture.}
+    \label{fig:2}
+    \end{figure}
+
+    The IMU measures specific force and angular rate. GNSS provides position and velocity. The measurement models are:
+
+    \begin{equation}
+    \mathbf{f}_{m} = R^{T}\left( \dot{\mathbf{v}} - \mathbf{g} \right) + \mathbf{b}_{a} + \mathbf{n}_{a}
+    \label{eq:4}
+    \end{equation}
+
+    \begin{equation}
+    \mathbf{\omega}_{m} = \mathbf{\omega} + \mathbf{b}_{g} + \mathbf{n}_{g}
+    \label{eq:5}
+    \end{equation}
+
+    \begin{equation}
+    \mathbf{z}_{G} = \left( \mathbf{p}^{T}\mspace{6mu}\mathbf{v}^{T} \right)^{T} + \mathbf{n}_{G}
+    \label{eq:6}
+    \end{equation}
+
+    $\mathbf f_m$ and $\boldsymbol\omega_m$ are the IMU outputs; $\mathbf b_a$ and $\mathbf b_g$ are biases, and $\mathbf n_a$, $\mathbf n_g$ and $\mathbf n_G$ are noise terms. $\mathbf z_G$ is the GNSS measurement. The GNSS noise values are shown in Table~\ref{tab:parameters}.
+
+    The IMU predicts position, velocity and attitude. We predict covariance P using the transition matrix $\Phi$ and process-noise covariance Q. When GNSS data is available, we calculate the Kalman gain and error correction, then update $P^+=(I-KH)P^-$:
+
+    \begin{equation}
+    P_{k}^{-} = \Phi_{k}P_{k - 1}^{+}\Phi_{k}^{T} + Q_{k}
+    \label{eq:7}
+    \end{equation}
+
+    \begin{equation}
+    K_{k} = P_{k}^{-}H_{k}^{T}\left( H_{k}P_{k}^{-}H_{k}^{T} + V_{k} \right)^{- 1}
+    \label{eq:8}
+    \end{equation}
+
+    \begin{equation}
+    \delta{\widehat{\mathbf{x}}}_{k} = K_{k}\left( \mathbf{z}_{G,k} - h\left( {\widehat{\mathbf{x}}}_{k}^{-} \right) \right)
+    \label{eq:9}
+    \end{equation}
+
+    H is the measurement Jacobian, V is measurement-noise covariance, h is the predicted measurement and K is the Kalman gain. The ESKF corrects the nominal state \cite{yin_zhang_guo_ning_wang_lu_2023}. IMU and GNSS rates and noise are in Table~\ref{tab:parameters}. Accelerometer bias is $[0.02,0,0]^T\,\mathrm{m/s^2}$ and gyroscope bias is $0.03^{\circ}/\mathrm{s}$ per axis, with small random-walk drift. Q uses these values. Both drones use the same noise sequence.
+
+    \subsection*{C. Disturbance Observer-Based Approach}
+
+    Drone A estimates the disturbance acceleration using GNSS/INS information without an airflow sensor. First, we calculate nominal acceleration from the position and velocity errors:
+
+    \begin{equation}
+    \mathbf{a}_{PD} = K_{p}\left( \mathbf{p}_{ref} - \widehat{\mathbf{p}} \right) + K_{d}\left( \mathbf{v}_{ref} - \widehat{\mathbf{v}} \right)
+    \label{eq:10}
+    \end{equation}
+
+    $K_p$ and $K_d$ are gain matrices; $\mathbf p_{ref}$ and $\mathbf v_{ref}$ are reference states, and hats show estimates. Both drones use the same gains (Table~\ref{tab:parameters}). The desired thrust direction and heading give the attitude command, followed by a geometric SO(3) controller. Its natural frequencies and damping ratio are in Table~\ref{tab:parameters}.
+
+    Based on \cite{wang_luo_zeng_meng_2018} and \cite{lee_robust_2016}, we compare Earth-frame acceleration $\widehat{\mathbf a}=\widehat R(\mathbf f_m-\widehat{\mathbf b}_a)+\mathbf g$ with the acceleration from thrust and gravity:
+
+    \begin{equation}
+    \mathbf{d}_{obs} = \widehat{\mathbf{a}} - \left( T\widehat{R}\mathbf{e}_{3}/m + \mathbf{g} \right)
+    \label{eq:11}
+    \end{equation}
+
+    The residual $\mathbf d_{obs}$ includes wind drag and model errors. We assume that thrust T is known exactly. To reduce sensor noise, we use a low-pass filter with step $\Delta t$ and time constant $\tau$ = 1.5 s:
+
+    \begin{equation}
+    \alpha = 1 - e^{- \Delta t/\tau}
+    \label{eq:12}
+    \end{equation}
+
+    \begin{equation}
+    {\widehat{\mathbf{d}}}_{k + 1} = {\widehat{\mathbf{d}}}_{k} + \alpha\left( \mathbf{d}_{obs,k} - {\widehat{\mathbf{d}}}_{k} \right)
+    \label{eq:13}
+    \end{equation}
+
+    The disturbance starts at zero. We choose $\tau$ for our simulation, not from \cite{lee_robust_2016}. Filtering reduces noise but slows the response to fast wind changes.
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig3.tex}
+    \caption{Acceleration-based disturbance observer (Drone A).}
+    \label{fig:3}
+    \end{figure}
+
+    We subtract the estimated disturbance from the PD command:
+
+    \begin{equation}
+    \mathbf{a}_{cmd} = \mathbf{a}_{PD} - \widehat{\mathbf{d}}
+    \label{eq:14}
+    \end{equation}
+
+    The compensated acceleration gives the thrust and attitude target. Thrust error, estimation error and filter delay can limit the rejection.
+
+    \subsection*{D. Wind Sensor-Based Approach}
+
+    Drone B estimates disturbance from a simulated TriSonica ultrasonic anemometer. Airflow measurement and wind estimation on multirotors are studied in \cite{palomaki_nathan_tyler_rose_michael_sherman_stephan_2017} and \cite{hollenbeck2025joust}. We use a body-frame relative airflow measurement with noise:
+
+    \begin{equation}
+    \mathbf{z}_{tri} = R^{T}\mathbf{r} + \mathbf{n}_{tri}
+    \label{eq:15}
+    \end{equation}
+
+    $\mathbf z_{tri}$ is the measurement and $\mathbf n_{tri}$ is the noise. The 10 Hz setting is supported by \cite{li-cor_environmental}, but noise (0.15 m/s) and delay (0.1 s) are only simulation assumptions. Zero-order hold keeps the latest delayed sample. Relative airflow is $\mathbf w-\mathbf v$.
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig4.tex}
+    \caption{TriSonica-based disturbance estimation (Drone B).}
+    \label{fig:4}
+    \end{figure}
+
+    We rotate the airflow into ENU using the ESKF attitude at the sampling time \cite{hollenbeck2025joust}. Then we delay and hold the converted vector:
+
+    \begin{equation}
+    {\widehat{\mathbf{r}}}_{k} = {\widehat{R}}_{k}\,\mathbf{z}_{tri,held}
+    \label{eq:16}
+    \end{equation}
+
+    Using the drag model~\eqref{eq:3}, we divide the estimated aerodynamic force by the drone mass to get disturbance acceleration:
+
+    \begin{equation}
+    {\widehat{\mathbf{d}}}_{k} = \frac{\rho C_{D}A}{2m} \lVert {\widehat{\mathbf{r}}}_{k} \rVert {\widehat{\mathbf{r}}}_{k}
+    \label{eq:17}
+    \end{equation}
+
+    Drone B uses the same compensation equation~\eqref{eq:14}. Its performance depends on attitude, airflow and drag parameters.
+
+    Sensor mounting, rotor airflow, delay and drag error can affect the estimate \cite{hollenbeck2025joust}. Both drones use the same mass and drag, so the added sensor weight and drag are not considered. Equation~\eqref{eq:17} uses the plant values ($\rho=1.225\,\mathrm{kg/m^3}$), giving an optimistic sensor-based case. Drag parameter error is left for future work.
+
+    \subsection*{E. MATLAB Simulation Configuration and Procedure}
+
+    In MATLAB R2025b, both drones fly north for about 2 km at 3.4 m/s and 62.5 m altitude using the same wind data from Section 2.1. This is within the delivery-drone altitude range of 60--120 m \cite{gu_zhao_ren_2026}, where wind is usually stronger.
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig5.tex}
+    \caption{MATLAB simulation and evaluation flowchart.}
+    \label{fig:5}
+    \end{figure}
+
+    We initialize the states, generate sensor data, update ESKF, calculate control commands and update the 6-DOF model until 590 s (Fig.~\ref{fig:5}). Then we save the results and plot the graphs.
+
+    Tracking error compares true and reference position. Navigation error compares estimated and true position:
+
+    \begin{equation}
+    \mathbf{e}_{trk} = \mathbf{p} - \mathbf{p}_{ref},\quad\mathbf{e}_{nav} = \widehat{\mathbf{p}} - \mathbf{p}
+    \label{eq:18}
+    \end{equation}
+
+    \begin{equation}
+    RMSE\left( \mathbf{e} \right) = \sqrt{\frac{1}{N}\sum_{k = 1}^{N} \lVert \mathbf{e}_{k} \rVert^{2}}
+    \label{eq:19}
+    \end{equation}
+
+    We calculate RMSE over N samples for position, cross-track and attitude errors. Angle errors use consistent units and angle wrapping.
+
+    \begin{table}[!t]
+    \caption{Adopted Quadrotor Simulation Parameters}
+    \label{tab:parameters}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabularx}{\columnwidth}{|>{\raggedright\arraybackslash}p{.42\columnwidth}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}p{.19\columnwidth}|}
+    \hline
+    \textbf{Parameter} & \textbf{Drone A} & \textbf{Drone B} \\ \hline
+    Mass; rotor axis offset & 2.2 kg; 0.17 m & Same \\ \hline
+    Rotor count & 4 & 4 \\ \hline
+    Duration; plant step & 590 s; 0.01 s & Same \\ \hline
+    Speed; altitude & 3.4 m/s; 62.5 m & Same \\ \hline
+    Wind input & 60 samples; 10 s interval & Same \\ \hline
+    GNSS; IMU (nominal) & 10 Hz; 100 Hz & Same \\ \hline
+    GNSS position noise & 0.30 m & 0.30 m \\ \hline
+    GNSS velocity noise & 0.08 m/s & Same \\ \hline
+    Controller & PD + DOB & PD + TriSonica \\ \hline
+    DOB time constant & 1.5 s & --- \\ \hline
+    TriSonica sample rate & --- & 10 Hz \\ \hline
+    TriSonica noise; delay & --- & 0.15 m/s; 0.1 s \\ \hline
+    Inertia Ixx; Iyy; Izz & 0.0238; 0.0238; 0.0438 $\mathrm{kg\,m^2}$ & Same \\ \hline
+    PD gains $K_p;K_d$ & 0.8, 0.8, 1.2; 1.6, 1.6, 2.0 & Same \\ \hline
+    Air density & $1.225\,\mathrm{kg/m^3}$ & Same \\ \hline
+    IMU noise (gyro; accel.) & 0.10 $^{\circ}/\mathrm{s}$; 0.03 $\mathrm{m/s^2}$ & Same \\ \hline
+    Attitude $\omega_n;\zeta$ & 8, 8, 4 rad/s; 0.9 & Same \\ \hline
+    \end{tabularx}
+    \end{table}
+
+    Table~\ref{tab:parameters} shows the parameters. We use the same time step of 0.01 s (100 Hz) for the plant model, IMU mechanization and controller. For GNSS and the TriSonica sensor, the data is updated every ten steps (10 Hz). We check the altitude and control commands in every simulation. If the altitude reaches zero or the control commands reach saturation, we do not use that run for interpretation. The wind data has a time interval of 10 s. Even if we use interpolation, we cannot get the high-frequency turbulence that was not measured.
+
+
+
+
+
+    \section{Results and Discussion}\label{sec:results}
+
+    \subsection{Trajectory Tracking and Navigation Performance}
+
+    We compared two wind compensation strategies on an X500-based
+    quadrotor over a 590~s flight using the same 60 wind samples.
+    Both configurations used proportional--derivative (PD) control.
+    Drone~A used a disturbance observer (DOB), and Drone~B used
+    simulated TriSonica air-velocity measurements.
+
+    Drone~A followed the reference trajectory more closely over the
+    full flight. Its three-dimensional (3D) trajectory root mean
+    square error (RMSE) was 0.10993~m, compared with 0.11774~m for
+    Drone~B (Fig.~\ref{fig:rd-overview}). The gap was 7.81~mm.
+    The plotted reduction, $100(M_A-M_B)/M_A$, is negative when
+    B's RMSE exceeds A's, as it did for trajectory tracking ($-7.11\%$).
+
+    The largest deviation favored B. At startup, A's tracking error
+    reached approximately 0.32~m. B reached its maximum of about
+    0.27~m near 243~s, when both trajectories deviated from the
+    reference (Fig.~\ref{fig:rd-magnitude}). A's brief initial peak
+    therefore gave a different ranking from the full-flight RMSE.
+
+    The navigation errors nearly coincided. Both position estimates
+    had an RMSE of about 0.0876~m relative to ground truth, differing
+    by less than 0.01\%.
+
+    The two measures answer different questions. Tracking error measures
+    distance from the commanded path. Navigation error measures how
+    closely the estimated position matches the true position.
+  
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=0.91\textwidth]{performance_metrics.png}
+        \caption{Full-flight RMSE for 3D trajectory tracking, navigation position and
+    attitude. Drone~A had the lower trajectory RMSE, while Drone~B had
+    the lower overall attitude RMSE.}
+        \label{fig:rd-overview}
+    \end{figure*}
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=0.92\textwidth]{tracking_3D_magnitude.png}
+        \caption{Time histories of 3D trajectory error (top), 3D navigation position
+    error (middle) and attitude error on $\mathrm{SO}(3)$ (bottom).
+    Blue denotes A and dashed orange denotes B.}
+        \label{fig:rd-magnitude}
+    \end{figure*}
+
+    \subsection{Attitude Tracking and Stability Analysis}
+    \label{sec:rd-attitude}
+    Drone~B reduced the overall attitude RMSE by 6.63\%, from
+    $5.60382^\circ$ to $5.23248^\circ$ (Fig.~\ref{fig:rd-overview}).
+    The individual axes reveal where this improvement occurred
+    (Fig.~\ref{fig:rd-axes}). B's yaw RMSE was $5.22451^\circ$,
+    6.71\% below A's $5.60037^\circ$.
+
+    Drone~A tracked roll and pitch more accurately. Roll RMSE
+    increased from $0.14069^\circ$ for A to $0.16245^\circ$ for B
+    (15.5\%). Pitch showed the largest relative change, rising from
+    $0.18586^\circ$ to $0.26385^\circ$ (42.0\%). B's pitch error
+    reached approximately $-3.3^\circ$ at startup and continued to
+    fluctuate over a wider range than A's for much of the flight
+    (Fig.~\ref{fig:rd-rpy}).
+
+    Both yaw errors reached their most negative values near 210~s,
+    approximately $-14.4^\circ$ for A and $-13.7^\circ$ for B.
+    These excursions coincided with the largest overall attitude
+    errors (Fig.~\ref{fig:rd-magnitude}). Both yaw errors then moved
+    back toward zero, reaching approximately $0^\circ$ near 450~s.
+
+    After startup, roll and pitch errors fluctuated near zero without
+    a sustained increase in amplitude. Yaw recovered more slowly.
+    These responses describe attitude stability during the simulated
+    flight. They do not establish closed-loop stability across other
+    wind conditions.
+
+    Yaw RMSE closely matched overall attitude RMSE for each aircraft.
+    This explains why B's smaller heading error dominated the overall
+    comparison even though A tracked roll and pitch more accurately.
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=0.94\textwidth]{roll_pitch_yaw_rmse.png}
+        \caption{Roll, pitch and yaw tracking RMSE over 590~s. Each panel uses a
+    different vertical scale. Pitch showed the largest relative difference
+    and yaw the largest absolute difference in degrees.}
+        \label{fig:rd-axes}
+    \end{figure*}
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=0.96\textwidth]{roll_pitch_yaw_tracking_errors.png}
+        \caption{Signed roll, pitch and yaw tracking errors relative to the commanded
+    attitude. The dotted line marks zero error. Both configurations
+    showed a prolonged negative yaw excursion near 210~s.}
+        \label{fig:rd-rpy}
+    \end{figure*}
+
+    \subsection{Discussion}
+    \label{sec:rd-discussion}
+
+    Drone~A's larger initial trajectory deviation
+    (Fig.~\ref{fig:rd-magnitude}) is consistent with the
+    transient response of the disturbance observer. The zero-initialized estimate and 1.5~s filter time constant may have delayed the initial wind compensation, whereas the TriSonica-based estimate was nearer to the true north-axis disturbance during the startup. The advantage of Drone~A in full-flight tracking was mainly due to smaller along-track errors, while the cross-track and vertical tracking performance remained similar.
+
+    The higher body angular rate RMS of Drone~B was mainly caused by its larger angular velocity in the pitch axis, which emphasizes the difference between attitude tracking accuracy and rotational motion. The simulation logs reveal that the estimated yaw was very close to the commanded heading even when the true heading deviated significantly.
+    This difference suggests that yaw correction might have been hindered by errors in heading estimation, but the origin of these errors was not investigated separately.
+
+    Despite differences in flight response, both configurations
+    exhibited nearly identical navigation errors
+    (Fig.~\ref{fig:rd-magnitude}), consistent with their shared
+    GNSS/IMU settings, ESKF framework and GNSS measurement
+    noise sequence. TriSonica measurements contributed to
+    disturbance compensation rather than direct position
+    estimation.
+
+    These findings suggest that wind compensation performance
+    depends on the interaction between disturbance estimation,
+    flight control and state estimation. For urban drone
+    delivery, the benefits of direct airflow measurement should
+    therefore be evaluated against additional hardware
+    requirements and mission-specific objectives.
+
+    \section{Limitations and Future Work}\label{sec:rd-limitations}
+    \label{sec:rd-limitations}
+
+    The evaluation was limited to a single wind realization
+    under fixed flight conditions. Spatial airflow variations
+    and high-frequency turbulence were not fully represented.
+    Sensitivity to controller tuning, aerodynamic uncertainty
+    and sensor imperfections was not systematically evaluated.
+    Additional hardware requirements and computational efficiency
+    were not quantified, and the findings lack experimental
+    validation.
+
+    Future studies should investigate multiple wind realizations,
+    higher-resolution wind inputs, different flight conditions,
+    parameter sensitivity and hardware-related trade-offs.
+    Computational benchmarking and experimental flight tests
+    are recommended to assess the robustness and practical
+    applicability of the framework.
+
+    \section{Conclusion}\label{sec:conclusion}
+    \label{sec:conclusion}
+
+    This study integrated Markov chains, Monte Carlo sampling
+    and the Ornstein--Uhlenbeck process with quadrotor simulation
+    to evaluate wind compensation strategies under stochastic
+    wind disturbances.
+
+    Under the investigated conditions, PD control with a
+    disturbance observer achieved better full-flight trajectory
+    tracking without a dedicated airflow sensor, while the
+    TriSonica-based approach achieved better overall attitude
+    tracking. Neither strategy was superior across all
+    evaluation metrics, practical factors should also be considered for
+    intended applications.
+
+    The developed framework demonstrates how stochastic modeling
+    and system simulation can support comparative performance
+    evaluation and engineering decision-making before experimental
+    flight testing.
+
+    \bibliographystyle{IEEEtran}
+    \bibliography{references}
+\end{document}

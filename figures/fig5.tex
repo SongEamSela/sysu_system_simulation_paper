@@ -1,0 +1,17 @@
+\resizebox{0.90\columnwidth}{!}{%
+\begin{tikzpicture}[node distance=3mm]
+\node[flow] (start) {Start: load/interpolate wind CSV};
+\node[flow,below=of start] (init) {Initialize both vehicles and reference};
+\node[flow,below=of init] (sense) {Synthesize sensors; ESKF update};
+\node[flow,below=of sense] (ctrl) {Compute PD + DOB / PD + TriSonica};
+\node[flow,below=of ctrl] (plant) {Propagate each 6-DOF plant};
+\node[diamond,draw,fill=black!7,aspect=2.6,inner sep=1pt,font=\bfseries\boldmath\footnotesize,below=of plant] (test) {$t\geq590$ s?};
+\node[shade,below=5mm of test] (result) {Calculate errors / RMSE\\Plot and export results};
+\draw[arrow] (start)--(init); \draw[arrow] (init)--(sense);
+\draw[arrow] (sense)--(ctrl); \draw[arrow] (ctrl)--(plant);
+\draw[arrow] (plant)--(test);
+\draw[arrow] (test.south)--node[right,font=\bfseries\footnotesize] {Yes}(result.north);
+\coordinate (loop) at ($(sense.west)+(-4mm,0)$);
+\draw[arrow] (test.west)--node[above,font=\bfseries\footnotesize] {No} (loop |- test.west) |- (sense.west);
+\end{tikzpicture}%
+}

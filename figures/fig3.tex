@@ -1,0 +1,11 @@
+\resizebox{0.90\columnwidth}{!}{%
+\begin{tikzpicture}[node distance=3mm]
+\node[flow] (n0) {INS/ESKF acceleration};
+\node[flow,below=of n0] (n1) {Remove nominal thrust and gravity};
+\node[flow,below=of n1] (n2) {First-order low-pass filter\\$\tau=1.5$ s; initialize at zero};
+\node[shade,below=of n2] (n3) {Disturbance acceleration estimate};
+\draw[arrow] (n0)--(n1);
+\draw[arrow] (n1)--(n2);
+\draw[arrow] (n2)--(n3);
+\end{tikzpicture}%
+}
