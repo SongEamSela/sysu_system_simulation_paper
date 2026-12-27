@@ -1,0 +1,727 @@
+% !TEX root = ../main.tex
+    \section{Methods}\label{sec:methods}
+
+    The proposed method integrates the stochastic wind generation with the quadrotor flight simulation to investigate the effects of atmospheric turbulence on the drone’s navigation and flight stability. As shown in Fig. X, the characteristics of atmospheric wind conditions are obtained by using the ERA5 wind data as background wind and PNNL measurement data as turbulence characteristics. The data from PNNL is used to calculate TI, which is classified into three turbulence states. The transitions between each state are used to construct the transition probability matrix to be used in the Markov Chain simulation method. The transition matrix is used to determine the initial Markov state, while the later states are determined using Monte Carlo sampling to generate the next time-varying TI state. The exported TI states are used in the OU process to generate temporally correlated wind fluctuation components. These components are later combined with the ERA5 background mean wind to reconstruct three-dimensional wind velocity components U, V, and W. 
+    Later, the generated turbulence wind data is incorporated into a six DOF quadrotor simulation. This simulation uses the above-generated wind data to simulate two different drones equipped with different control configurations. The first drone is equipped with PD control and DOB, while another one is equipped with PD control with Trisonica wind sensing. Both of them are evaluated through their navigation performance and flight stability under identical wind conditions and reference trajectories. 
+
+    % Insert the overall framework figure here.
+    \begin{figure}[!htbp]
+        \centering
+        \includegraphics[width=\columnwidth]
+        {Wind + Drone Sim _ Diagram.drawio.drawio.png}
+        \caption{Overall framework for wind turbulence 
+        generation and dual-drone simulation.}
+        \label{fig:overall_framework}
+    \end{figure}
+
+    %-----------< 2.1.1 >--------------
+    \subsection{Stochastic Wind Turbulence Generation}
+
+    \subsubsection{Wind Data Acquisition and Pre processing}
+
+    This ERA5 reanalysis dataset is obtained from The Peak, located in Phnom Penh, Cambodia with the latitude of 11.55293° N and Longitude of 104.93826° E. The selected data have an hourly temporal resolution and cover the period from 27 October to 29 November 2026. The wind data at heights of 10 m and 100 m were selected to account for variations in background wind with altitude around The Peak complex. Following the mean wind speed definition in \cite{arenas-lópez_badaoui_2020},
+    the horizontal background wind components at the reference
+    height are calculated as follows:
+
+    \begin{equation}
+    \bar{u}_{\mathrm{ref}} =
+    \frac{1}{N}\sum_{i=1}^{N}u_i
+    \label{eq:mean_u}
+    \end{equation}
+
+    \begin{equation}
+    \bar{v}_{\mathrm{ref}} =
+    \frac{1}{N}\sum_{i=1}^{N}v_i
+    \label{eq:mean_v}
+    \end{equation}
+
+    where $N$ denotes the number of valid ERA5 observations.
+    The wind components $u_i$ and $v_i$ represent the eastward
+    and northward wind velocity, respectively. The mean vertical background wind component is assumed to be zero, as shown in Eq.~\eqref{eq:mean_w} due to the absence of persistent vertical
+    airflow in the assumed background wind conditions.
+
+    \begin{equation}
+    \bar{w}_{\mathrm{ref}} = 0
+    \label{eq:mean_w}
+    \end{equation}
+
+    Apart from ERA5 data, the study also employs high-frequency wind measurements obtained from a PNNL sonic anemometer at a height of 10 m. This data provide vertical wind fluctuations and short-term
+    turbulence behavior that cannot be resolved by the selected
+    ERA5 dataset. From the PNNL data, a 5-minute segment was extracted from a
+    full day of wind measurements recorded at a sampling
+    frequency of 20~Hz. It contains three
+    directional wind velocity components, $u$, $v$, and $w$,
+    which are subsequently used for turbulence characterization.
+
+    Before utilization, invalid measurements from PNNL data including non-finite values, and measurements equal to 99.99 were removed to ensure data usability. The data was later segmented into 10 second blocks with around 200 samples per block and with a sampling frequency of 20~Hz. Any blocks of the segmented data that contains fewer than 80\% of the expected samples were discarded to ensure data completeness. The remaining blocks were then used to calculate the mean three-dimensional wind speed, directional mean wind components, standard deviations (STD), and TI. Initially, for each PNNL observation block $k$, the
+    instantaneous and mean three-dimensional wind speeds, $V_{\mathrm{PNNL}}(k,i)$ and $\bar{V}_{\mathrm{PNNL}}(k)$, are calculated as follows:
+
+    \begin{equation}
+    V_{\mathrm{PNNL}}(k,i) =
+    \sqrt{u(k,i)^2+v(k,i)^2+w(k,i)^2}
+    \label{eq:horizontal_speed}
+    \end{equation}
+
+    \begin{equation}
+    \bar{V}_{\mathrm{PNNL}}(k) =
+    \frac{1}{n_k}\sum_{i=1}^{n_k}
+    V_{\mathrm{PNNL}}(k,i)
+    \label{eq:pnnl_mean_horizontal_speed}
+    \end{equation} where $u(k,i)$, $v(k,i)$, and $w(k,i)$ represent the
+    eastward, northward, and vertical wind velocity
+    components, respectively. The sample index within each blcok is represented by $i$ and Eq.~\eqref{eq:pnnl_mean_horizontal_speed} is adapted from the mean wind speed definition in \cite[Eq.~(2)]{arenas-lópez_badaoui_2020}. Similarly, it is also used to calculate the mean northward wind component $\bar{v}_{\mathrm{PNNL}}(k)$,
+    the mean eastward wind component
+    $\bar{u}_{\mathrm{PNNL}}(k)$, and the mean vertical
+    wind component $\bar{w}_{\mathrm{PNNL}}(k)$
+    within each block as follows:
+
+    \begin{equation}
+    \bar{v}_{\mathrm{PNNL}}(k) =
+    \frac{1}{n_k}\sum_{i=1}^{n_k}
+    v_{\mathrm{PNNL}}(k,i)
+    \label{eq:pnnl_mean_speed}
+    \end{equation}
+
+    \begin{equation}
+    \bar{u}_{\mathrm{PNNL}}(k) =
+    \frac{1}{n_k}\sum_{i=1}^{n_k}
+    u_{\mathrm{PNNL}}(k,i)
+    \label{eq:pnnl_mean_u}
+    \end{equation}
+
+    \begin{equation}
+    \bar{w}_{\mathrm{PNNL}}(k) =
+    \frac{1}{n_k}\sum_{i=1}^{n_k}
+    w_{\mathrm{PNNL}}(k,i)
+    \label{eq:pnnl_mean_w}
+    \end{equation} where $k$ denotes the time block index,
+    and $n_k$ is the number of valid observations
+    within the $k$th block. The obtained
+    $\bar{u}_{\mathrm{PNNL}}(k)$,
+    $\bar{v}_{\mathrm{PNNL}}(k)$, and
+    $\bar{w}_{\mathrm{PNNL}}(k)$ are later used to
+    calculate the corresponding sample standard
+    deviations $\sigma_{u,\mathrm{PNNL}}(k)$,
+    $\sigma_{v,\mathrm{PNNL}}(k)$, and
+    $\sigma_{w,\mathrm{PNNL}}(k)$ by adapting the
+    definition in \cite[Eq.~(4)]{arenas-lópez_badaoui_2020} as
+
+    \begin{equation}
+    \sigma_{u,\mathrm{PNNL}}(k) =
+    \sqrt{
+    \frac{1}{n_k-1}
+    \sum_{i=1}^{n_k}
+    \left(u_{\mathrm{PNNL}}(k,i)-
+    \bar{u}_{\mathrm{PNNL}}(k)\right)^2
+    }
+    \label{eq:pnnl_std}
+    \end{equation}
+
+    \begin{equation}
+    \sigma_{v,\mathrm{PNNL}}(k) =
+    \sqrt{
+    \frac{1}{n_k-1}
+    \sum_{i=1}^{n_k}
+    \left(v_{\mathrm{PNNL}}(k,i)-
+    \bar{v}_{\mathrm{PNNL}}(k)\right)^2
+    }
+    \label{eq:pnnl_std_v}
+    \end{equation}
+
+    \begin{equation}
+    \sigma_{w,\mathrm{PNNL}}(k) =
+    \sqrt{
+    \frac{1}{n_k-1}
+    \sum_{i=1}^{n_k}
+    \left(w_{\mathrm{PNNL}}(k,i)-
+    \bar{w}_{\mathrm{PNNL}}(k)\right)^2
+    }
+    \label{eq:pnnl_std_w}
+    \end{equation} The calculated standard deviations
+    $\sigma_{u,\mathrm{PNNL}}(k)$,
+    $\sigma_{v,\mathrm{PNNL}}(k)$, and
+    $\sigma_{w,\mathrm{PNNL}}(k)$, together with the mean
+    three-dimensional wind speed $\bar{V}_{\mathrm{PNNL}}(k)$,
+    are used to determine the directional  within the $k$th block. These are denoted by
+    $\mathrm{TI}_{u,\mathrm{PNNL}}(k)$,
+    $\mathrm{TI}_{v,\mathrm{PNNL}}(k)$, and
+    $\mathrm{TI}_{w,\mathrm{PNNL}}(k)$ for the eastward,
+    northward, and vertical components, respectively.
+    By adapting the TI definition presented in
+    \cite[Eq.~(3)]{arenas-lópez_badaoui_2020}, the directional turbulence
+    intensities are calculated as follows:
+
+    \begin{equation}
+    \mathrm{TI}_{u,\mathrm{PNNL}}(k) =
+    \frac{\sigma_{u,\mathrm{PNNL}}(k)}
+    {\bar{V}_{\mathrm{PNNL}}(k)}
+    \label{eq:pnnl_ti}
+    \end{equation}
+
+    \begin{equation}
+    \mathrm{TI}_{v,\mathrm{PNNL}}(k) =
+    \frac{\sigma_{v,\mathrm{PNNL}}(k)}
+    {\bar{V}_{\mathrm{PNNL}}(k)}
+    \label{eq:pnnl_ti_v}
+    \end{equation}
+
+    \begin{equation}
+    \mathrm{TI}_{w,\mathrm{PNNL}}(k) =
+    \frac{\sigma_{w,\mathrm{PNNL}}(k)}
+    {\bar{V}_{\mathrm{PNNL}}(k)}
+    \label{eq:pnnl_ti_w}
+    \end{equation} The three directional TI sequences serve as inputs for the Markov chain construction and transition probability estimation.
+
+    %-----------------< 2.1.2 >-------------------------------
+    \subsubsection{Markov Chain and Transition Probability Estimation}
+    The three directional TI sequences are used to construct the Markov chains and estimate their transition probabilities following the process illustrated in Fig.~\ref{fig:markov_flowchart}. Each directional TI sequence is classified using calculated thresholds into three turbulence states, including low, moderate, and high. The transitions between each turbulence state are counted and processed using pseudo-count smoothing and row-wise normalization. The remaining data are used to construct the transition probability matrices.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.65\linewidth]
+        {Construct Markov Chain Estimate Transition Probability Matrix.drawio.png}
+        \caption{Flowchart of Markov chain construction
+        and transition probability estimation.}
+        \label{fig:markov_flowchart}
+    \end{figure} For each wind direction, the
+    classification ranges are established using the
+    corresponding minimum and maximum turbulence
+    intensity values as
+
+    \begin{equation}
+    TI_{u,\min} =
+    \min_{1\leq k\leq K}
+    \left\{TI_{u,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_min_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{u,\max} =
+    \max_{1\leq k\leq K}
+    \left\{TI_{u,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_max_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,\min} =
+    \min_{1\leq k\leq K}
+    \left\{TI_{v,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_min_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,\max} =
+    \max_{1\leq k\leq K}
+    \left\{TI_{v,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_max_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,\min} =
+    \min_{1\leq k\leq K}
+    \left\{TI_{w,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_min_w}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,\max} =
+    \max_{1\leq k\leq K}
+    \left\{TI_{w,\mathrm{PNNL}}(k)\right\}
+    \label{eq:ti_max_w}
+    \end{equation} where $K$ represents the total number of valid time
+    blocks. From the obtained minimum and maximum
+    TI values, the corresponding
+    interval widths for the eastward, northward, and
+    vertical turbulence intensities are calculated as
+
+    \begin{equation}
+    \Delta TI_u =
+    \frac{TI_{u,\max}-TI_{u,\min}}{3}
+    \label{eq:ti_interval_u}
+    \end{equation}
+
+    \begin{equation}
+    \Delta TI_v =
+    \frac{TI_{v,\max}-TI_{v,\min}}{3}
+    \label{eq:ti_interval_v}
+    \end{equation}
+
+    \begin{equation}
+    \Delta TI_w =
+    \frac{TI_{w,\max}-TI_{w,\min}}{3}
+    \label{eq:ti_interval_w}
+    \end{equation} The obtained interval widths are subsequently used
+    to determine the lower and upper classification
+    thresholds for each directional TI as
+
+    \begin{equation}
+    TI_{u,L}=TI_{u,\min}+\Delta TI_u
+    \label{eq:ti_lower_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{u,H}=TI_{u,\min}+2\Delta TI_u
+    \label{eq:ti_upper_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,L}=TI_{v,\min}+\Delta TI_v
+    \label{eq:ti_lower_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,H}=TI_{v,\min}+2\Delta TI_v
+    \label{eq:ti_upper_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,L}=TI_{w,\min}+\Delta TI_w
+    \label{eq:ti_lower_w}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,H}=TI_{w,\min}+2\Delta TI_w
+    \label{eq:ti_upper_w}
+    \end{equation} The calculated directional thresholds are later utilized to classify each directional turbulence
+    intensity within each time block into its corresponding
+    turbulence state as
+
+    \begin{equation}
+    S_{u,k} =
+    \begin{cases}
+    1, & TI_{u,\mathrm{PNNL}}(k)<TI_{u,L},\\
+    2, & TI_{u,L}\leq TI_{u,\mathrm{PNNL}}(k)\leq TI_{u,H},\\
+    3, & TI_{u,\mathrm{PNNL}}(k)>TI_{u,H}.
+    \end{cases}
+    \label{eq:state_classification_u}
+    \end{equation}
+
+    \begin{equation}
+    S_{v,k} =
+    \begin{cases}
+    1, & TI_{v,\mathrm{PNNL}}(k)<TI_{v,L},\\
+    2, & TI_{v,L}\leq TI_{v,\mathrm{PNNL}}(k)\leq TI_{v,H},\\
+    3, & TI_{v,\mathrm{PNNL}}(k)>TI_{v,H}.
+    \end{cases}
+    \label{eq:state_classification_v}
+    \end{equation}
+
+    \begin{equation}
+    S_{w,k} =
+    \begin{cases}
+    1, & TI_{w,\mathrm{PNNL}}(k)<TI_{w,L},\\
+    2, & TI_{w,L}\leq TI_{w,\mathrm{PNNL}}(k)\leq TI_{w,H},\\
+    3, & TI_{w,\mathrm{PNNL}}(k)>TI_{w,H}.
+    \end{cases}
+    \label{eq:state_classification_w}
+    \end{equation} where $S_{u,k}$, $S_{v,k}$, and $S_{w,k}$ represent
+    the turbulence states of the eastward, northward,
+    and vertical wind components within the $k$th time
+    block, respectively. States 1, 2, and 3 represent
+    low, moderate, and high turbulence conditions as illustrated in Fig.~\ref{fig:markov_chain}.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.65\linewidth]
+        {MarkovChain.drawio (1).png}
+        \caption{Three-state Markov chain representation
+        of turbulence conditions.}
+        \label{fig:markov_chain}
+    \end{figure}Following the state classification, transitions between
+    consecutive valid time blocks are counted for each wind
+    component. The resulting transition counts are processed to obtain the corresponding
+    transition probability matrices, each following the
+    general structure $\mathbf{P}$ as
+
+    \begin{equation}
+    \mathbf{P} =
+    \begin{bmatrix}
+    P_{11} & P_{12} & P_{13}\\
+    P_{21} & P_{22} & P_{23}\\
+    P_{31} & P_{32} & P_{33}
+    \end{bmatrix}
+    \label{eq:transition_matrix}
+    \end{equation} where $P_{ij}$ represents the probability of
+    transitioning from the current turbulence state
+    $i$ to the subsequent turbulence state $j$.
+    This general matrix structure is applied separately
+    to the eastward, northward, and vertical turbulence
+    intensity sequences to obtain their respective
+    transition probability matrices $\mathbf{P}_u$,
+    $\mathbf{P}_v$, and $\mathbf{P}_w$, with each row
+    of each matrix satisfying
+
+    \begin{equation}
+    \sum_{j=1}^{3}P_{ij}=1.
+    \label{eq:probability_sum}
+    \end{equation} For each directional Markov chain, the representative TI of each state is obtained by averaging its associated TI values. These representative values and transition probability matrices are then used to generate three directional TI sequences. It is obtained through Monte Carlo sampling with a shared random number at each simulation step.
+
+    %-----------------< 2.1.3 >-------------------------------
+    \subsubsection{Monte Carlo-Based Turbulence Intensity Generation}
+
+    In this process, the initial directional turbulence
+    states, simulation duration, and time interval are
+    first determined as illustrated in
+    Fig.~\ref{fig:monte_carlo_flowchart}. The subsequent
+    directional turbulence states are randomly generated
+    based on their respective transition probabilities
+    using a shared random number. Each generated state
+    is then assigned its corresponding representative
+    directional TI value.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.65\linewidth]
+        {Monte Carlo-Based Markov TI Generation.drawio.png}
+        \caption{Flowchart of Monte Carlo-based
+        turbulence intensity generation.}
+        \label{fig:monte_carlo_flowchart}
+    \end{figure} The initial directional turbulence states are
+    determined using the stationary probability
+    distributions of their respective Markov chains.
+    The general stationary probability distribution
+    is expressed as
+
+    \begin{equation}
+    \boldsymbol{\pi} =
+    \begin{bmatrix}
+    \pi_1 & \pi_2 & \pi_3
+    \end{bmatrix}
+    \label{eq:stationary_distribution}
+    \end{equation}
+
+    which satisfies
+
+    \begin{equation}
+    \boldsymbol{\pi}\mathbf{P} = \boldsymbol{\pi},
+    \qquad
+    \sum_{i=1}^{3}\pi_i = 1.
+    \label{eq:stationary_condition}
+    \end{equation} This general definition is applied separately to
+    the transition probability matrices $\mathbf{P}_u$,
+    $\mathbf{P}_v$, and $\mathbf{P}_w$ to obtain their
+    respective stationary probability distributions
+    $\boldsymbol{\pi}_u$, $\boldsymbol{\pi}_v$, and
+    $\boldsymbol{\pi}_w$. The initial directional turbulence states are then
+    randomly selected based on their respective
+    stationary probabilities. After selecting the
+    initial states, the subsequent directional
+    turbulence states are generated throughout the
+    simulation period. The number of simulation time
+    steps is calculated as
+
+    \begin{equation}
+    N_{\mathrm{sim}} =
+    \frac{T_{\mathrm{sim}}}{\Delta t}
+    \label{eq:simulation_steps}
+    \end{equation} where $T_{\mathrm{sim}}$ represents the total
+    simulation duration and $\Delta t$ represents
+    the time interval. The simulation interval is set to 10 seconds to match
+    the PNNL TI calculation blocks. Monte Carlo sampling is then used to determine the
+    directional turbulence states. At each subsequent time step, a single random number $r_k$ is independently drawn from a uniform distribution between 0 and 1. The same random number is compared with the cumulative transition probabilities of each current turbulence
+    state. The general state transition rule is expressed as
+
+    \begin{equation}
+    S_{k+1} =
+    \begin{cases}
+    1, & 0 \leq r_k < P_{i1},\\
+    2, & P_{i1} \leq r_k < P_{i1}+P_{i2},\\
+    3, & P_{i1}+P_{i2} \leq r_k \leq 1.
+    \end{cases}
+    \label{eq:monte_carlo_sampling}
+    \end{equation} where $i$ represents the current turbulence state
+    of the corresponding directional Markov chain.
+    This general procedure is applied separately to
+    the three directional Markov chains using the same
+    random number $r_k$ to determine their subsequent
+    turbulence states $S_{u,k+1}$, $S_{v,k+1}$, and
+    $S_{w,k+1}$. This process is repeated until it reaches the
+    predefined number of simulation time steps.
+    Each generated directional turbulence state is
+    then assigned its corresponding representative
+    TI value as
+
+    \begin{equation}
+    TI_{u,\mathrm{sim}}(k) =
+    TI_{u,\mathrm{rep}}(S_{u,k})
+    \label{eq:ti_sim_u}
+    \end{equation}
+
+    \begin{equation}
+    TI_{v,\mathrm{sim}}(k) =
+    TI_{v,\mathrm{rep}}(S_{v,k})
+    \label{eq:ti_sim_v}
+    \end{equation}
+
+    \begin{equation}
+    TI_{w,\mathrm{sim}}(k) =
+    TI_{w,\mathrm{rep}}(S_{w,k})
+    \label{eq:ti_sim_w}
+    \end{equation} where $TI_{u,\mathrm{rep}}(S_{u,k})$,
+    $TI_{v,\mathrm{rep}}(S_{v,k})$, and
+    $TI_{w,\mathrm{rep}}(S_{w,k})$ represent the
+    representative directional TI values of their
+    respective generated turbulence states.
+    The generated three directional TI sequences are
+    then used as inputs to the Ornstein--Uhlenbeck
+    model to generate time-correlated wind turbulence
+    fluctuations.
+
+    %-----------------< 2.1.4 >-------------------------------
+    \subsubsection{OU (Ornstein--Uhlenbeck)-Based Turbulence Fluctuation Generation}
+
+    This process describes how OU-based turbulence
+    fluctuations are generated, as illustrated in
+    Fig.~\ref{fig:ou_flowchart}. The generated three
+    directional TI sequences and the ERA5 reference
+    three-dimensional wind speed are used to determine
+    the corresponding turbulence standard deviations
+    of the $u$, $v$, and $w$ components.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.65\linewidth]
+        {OU-Based Turbulence Fluctuation Generation and Wind Component Reconstruction.drawio (2).png}
+        \caption{Flowchart of OU-based turbulence
+        fluctuation generation.}
+        \label{fig:ou_flowchart}
+    \end{figure}
+
+    The ERA5 reference three-dimensional wind speed
+    is determined using the background wind components
+    obtained in Eqs.~\eqref{eq:mean_u},
+    \eqref{eq:mean_v}, and \eqref{eq:mean_w} as
+
+    \begin{equation}
+    \bar{V}_{\mathrm{ERA5}} =
+    \sqrt{\bar{u}_{\mathrm{ref}}^2 +
+        \bar{v}_{\mathrm{ref}}^2 +
+        \bar{w}_{\mathrm{ref}}^2}
+    \label{eq:era5_mean_horizontal}
+    \end{equation}
+
+    At each time step, the turbulence standard deviations
+    of the $u$, $v$, and $w$ components are calculated
+    by adapting the TI definition in \cite{arenas-lópez_badaoui_2020}.
+
+    \begin{equation}
+    \sigma_u(k) =
+    \mathrm{TI}_{u,\mathrm{sim}}(k)
+    \cdot \bar{V}_{\mathrm{ERA5}}
+    \label{eq:ou_sigma_u}
+    \end{equation}
+
+    \begin{equation}
+    \sigma_v(k) =
+    \mathrm{TI}_{v,\mathrm{sim}}(k)
+    \cdot \bar{V}_{\mathrm{ERA5}}
+    \label{eq:ou_sigma_v}
+    \end{equation}
+
+    \begin{equation}
+    \sigma_w(k) =
+    \mathrm{TI}_{w,\mathrm{sim}}(k)
+    \cdot \bar{V}_{\mathrm{ERA5}}
+    \label{eq:ou_sigma_w}
+    \end{equation} where $\sigma_u(k)$, $\sigma_v(k)$, and
+    $\sigma_w(k)$ represent the target turbulence
+    standard deviations of the eastward, northward,
+    and vertical wind components, respectively,
+    at the $k$th simulation time step. The OU process is employed to
+    generate stochastic wind fluctuations while
+    maintaining temporal correlation between
+    consecutive time steps. Following the standard
+    OU model presented in \cite[Eq.~(7)]{arenas-lópez_badaoui_2020},
+    the continuous-time process is expressed as
+
+    \begin{equation}
+    dX_t = -\alpha X_t dt + \theta dW_t
+    \label{eq:ou_continuous}
+    \end{equation} where $X_t$ represents the turbulence fluctuation,
+    $\alpha$ represents the mean-reversion coefficient,
+    $\theta$ represents the diffusion coefficient,
+    and $W_t$ represents the Wiener process.
+    To determine the parameters of the OU process,
+    the mean-reversion coefficient $\alpha$ is
+    calculated using the turbulence correlation
+    time $\tau$ as
+
+    \begin{equation}
+    \alpha = \frac{1}{\tau}
+    \label{eq:ou_alpha}
+    \end{equation} Following the stationary variance of the OU
+    process presented in \cite[Eq.~(10)]{arenas-lópez_badaoui_2020},
+    the relationship between the target turbulence
+    standard deviation and the OU coefficients
+    for constant $\alpha$ and $\theta$ is expressed as
+
+    \begin{equation}
+    \sigma^2 = \frac{\theta^2}{2\alpha}
+    \label{eq:ou_variance}
+    \end{equation} By rearranging Eq.~\eqref{eq:ou_variance} and
+    using the previously obtained directional
+    turbulence standard deviations, the diffusion
+    coefficients of the three wind components
+    are calculated as
+
+    \begin{equation}
+    \theta_u(k) = \sigma_u(k)\sqrt{2\alpha}
+    \label{eq:ou_theta_u}
+    \end{equation}
+
+    \begin{equation}
+    \theta_v(k) = \sigma_v(k)\sqrt{2\alpha}
+    \label{eq:ou_theta_v}
+    \end{equation}
+
+    \begin{equation}
+    \theta_w(k) = \sigma_w(k)\sqrt{2\alpha}
+    \label{eq:ou_theta_w}
+    \end{equation} where $\theta_u(k)$, $\theta_v(k)$, and
+    $\theta_w(k)$ represent the diffusion coefficients
+    of the eastward, northward, and vertical wind
+    components, respectively, at the $k$th
+    simulation time step.Before generating turbulence fluctuations, the OU
+    process is initialized following the stationary
+    initial condition presented in \cite[Remark~1]{arenas-lópez_badaoui_2020}.
+    The initial turbulence fluctuation is sampled from
+    a normal distribution defined by the initial OU
+    coefficients as
+
+    \begin{equation}
+    X_0 \sim \mathcal{N}
+    \left(0,\frac{\theta^2(0)}{2\alpha}\right)
+    \label{eq:ou_initial_distribution}
+    \end{equation} Using the relationship between the turbulence
+    standard deviation and the OU coefficients
+    in Eq.~\eqref{eq:ou_variance}, the initial
+    turbulence fluctuation can be generated as
+
+    \begin{equation}
+    X_0 = \sigma(0)\cdot\xi_{\mathrm{init}}
+    \label{eq:ou_initial_fluctuation}
+    \end{equation} where $\sigma(0)$ represents the initial turbulence
+    standard deviation and $\xi_{\mathrm{init}}$ is a
+    standard normal random variable, such that
+    $\xi_{\mathrm{init}}\sim\mathcal{N}(0,1)$.
+    This equation is applied independently to each wind
+    component using its corresponding standard deviation
+    to obtain $u'(0)$, $v'(0)$, and $w'(0)$. Following \cite[Eq.~(8)]{arenas-lópez_badaoui_2020}, the analytical
+    solution of the continuous-time OU process with
+    constant coefficients is expressed as
+
+    \begin{equation}
+    X_t = X_0 e^{-\alpha t}
+    + \theta \int_0^t e^{-\alpha(t-s)}dW_s
+    \label{eq:ou_analytical}
+    \end{equation} For numerical implementation, the analytical solution
+    is used to derive the exact discrete-time OU model
+    following the approach in \cite{gillespie_1996} as
+
+    \begin{equation}
+    \begin{aligned}
+    X_{k+1} ={}&
+    e^{-\alpha\Delta t}X_k \\
+    &+\theta(k)
+    \sqrt{\frac{1-e^{-2\alpha\Delta t}}{2\alpha}}
+    \xi_k
+    \end{aligned}
+    \label{eq:ou_discrete}
+    \end{equation} where $\Delta t$ represents the simulation time
+    interval and $\xi_k$ represents an independently
+    generated standard normal random variable,
+    such that $\xi_k \sim \mathcal{N}(0,1)$.
+    The OU coefficients are assumed to remain
+    constant within each simulation time interval. Following the approach in \cite{knöller_bagheri_von_olshausen_wilczek_2024},
+    the discrete-time OU model in Eq.~\eqref{eq:ou_discrete}
+    is applied separately to the $u$, $v$, and $w$ components. The OU processes start with $u'(0)$, $v'(0)$, and $w'(0)$ obtained from Eq.~\eqref{eq:ou_initial_fluctuation}.
+    Each subsequent fluctuation is calculated using the
+    current fluctuation, its diffusion coefficient, and
+    an independent standard normal random variable. Using the corresponding directional parameters in
+    Eq.~\eqref{eq:ou_discrete}, the $u$, $v$, and $w$
+    turbulence fluctuations are expressed as
+
+    \begin{equation}
+    \begin{aligned}
+    u'(k+1) ={}&
+    e^{-\alpha\Delta t}u'(k) \\
+    &+\theta_u(k)
+    \sqrt{\frac{1-e^{-2\alpha\Delta t}}{2\alpha}}
+    \xi_{u,k}
+    \end{aligned}
+    \label{eq:ou_fluctuation_u}
+    \end{equation}
+
+    \begin{equation}
+    \begin{aligned}
+    v'(k+1) ={}&
+    e^{-\alpha\Delta t}v'(k) \\
+    &+\theta_v(k)
+    \sqrt{\frac{1-e^{-2\alpha\Delta t}}{2\alpha}}
+    \xi_{v,k}
+    \end{aligned}
+    \label{eq:ou_fluctuation_v}
+    \end{equation}
+
+    \begin{equation}
+    \begin{aligned}
+    w'(k+1) ={}&
+    e^{-\alpha\Delta t}w'(k) \\
+    &+\theta_w(k)
+    \sqrt{\frac{1-e^{-2\alpha\Delta t}}{2\alpha}}
+    \xi_{w,k}
+    \end{aligned}
+    \label{eq:ou_fluctuation_w}
+    \end{equation} where $\theta_u(k)$, $\theta_v(k)$, and $\theta_w(k)$
+    are the directional diffusion coefficients given in
+    Eqs.~\eqref{eq:ou_theta_u}, \eqref{eq:ou_theta_v},
+    and \eqref{eq:ou_theta_w}, respectively.
+    At each time step, the random variables $\xi_{u,k}$,
+    $\xi_{v,k}$, and $\xi_{w,k}$ are independently sampled
+    from the standard normal distribution. Using these parameters and the initial fluctuations,
+    Eqs.~\eqref{eq:ou_fluctuation_u},
+    \eqref{eq:ou_fluctuation_v}, and
+    \eqref{eq:ou_fluctuation_w} are recursively applied
+    throughout the simulation. The generated fluctuations
+    are then combined with the corresponding background
+    wind components to reconstruct the three-dimensional
+    wind field.  Following the decomposition of wind speed into
+    mean wind and turbulence fluctuation presented
+    in \cite[Eq.~(1)]{arenas-lópez_badaoui_2020}, the final wind
+    components are obtained by combining the ERA5
+    background wind components from
+    Eqs.~\eqref{eq:mean_u}, \eqref{eq:mean_v}, and
+    \eqref{eq:mean_w} with the corresponding
+    generated turbulence fluctuations as
+
+    \begin{equation}
+    u(k) = \bar{u}_{\mathrm{ref}} + u'(k)
+    \label{eq:wind_reconstruction_u}
+    \end{equation}
+
+    \begin{equation}
+    v(k) = \bar{v}_{\mathrm{ref}} + v'(k)
+    \label{eq:wind_reconstruction_v}
+    \end{equation}
+
+    \begin{equation}
+    w(k) = \bar{w}_{\mathrm{ref}} + w'(k)
+    \label{eq:wind_reconstruction_w}
+    \end{equation} where $u(k)$, $v(k)$, and $w(k)$ represent
+    the reconstructed eastward, northward, and
+    vertical wind components, respectively,
+    at the $k$th simulation time step. The resulting three-dimensional wind vector
+    is expressed as
+
+    \begin{equation}
+    \mathbf{V}_{\mathrm{wind}}(k) =
+    \begin{bmatrix}
+    u(k) \\
+    v(k) \\
+    w(k)
+    \end{bmatrix}
+    \label{eq:wind_vector}
+    \end{equation} The reconstructed wind components are exported to a
+    CSV file containing 10 minutes of simulated wind data.
+    This dataset is later used as the wind
+    disturbance input for the UAV simulation.

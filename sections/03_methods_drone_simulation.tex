@@ -1,0 +1,237 @@
+% !TEX root = ../main.tex
+    \subsection{Daul Drone Simulation}
+    \subsubsection{Drone Navigation and Wind Rejection}
+    In this study, we use two quadrotors to compare two methods of wind rejection in a delivery flight. 
+    The wind in three directions comes from Section A. For Drone A, we use a PD
+    DOB. The DOB is used to estimate the external disturbance. 
+    For Drone B, we use a simulated TriSonica ultrasonic wind sensor to measure the relative airflow. 
+    From this measurement, we can estimate the disturbance. Both drones use the same reference trajectory and 
+    GNSS/INS navigation system under the same wind conditions. The main idea is shown in Fig.~\ref{fig:uav_framework}.
+
+    \begin{figure}[!htbp]
+        \centering
+        \input{figures/fig1.tex}
+        \caption{Paired simulation framework for comparing the two
+        wind rejection methods.}
+        \label{fig:uav_framework}
+    \end{figure}
+
+    \subsubsection{Quadrotor System Model}
+    \indent We use a 6-DOF PX4 X500 model based\cite{px4_2025}. The base mass is 2.0 kg and the assumed total mass is 2.2 kg because we include the sensor and a small delivery payload. The added mass, including four 0.016 kg rotors, is assumed near the center of mass. The inertia is $J=\operatorname{diag}(0.0238,0.0238,0.0438)\,\mathrm{kg\,m^2}$. The original rotor offset is 0.174 m along both axes (0.246 m from the center); we use 0.17 m for roll and pitch torque. The motor constant, moment ratio and maximum rotor speed are $8.549\times10^{-6}\,\mathrm{N/(rad/s)^2}$, $0.016\,\mathrm{N\,m/N}$ and 1000 rad/s \cite{px4_2025}. We assume 0.04 s thrust lag and $30^{\circ}$ tilt limit. The Newton--Euler equations are \cite{wang_luo_zeng_meng_2018}:
+
+    \begin{equation}
+    \begin{gathered}\dot{\mathbf{p}} = \mathbf{v},\\ m\dot{\mathbf{v}} = TR\mathbf{e}_{3} + m\mathbf{g} + \mathbf{F}_{D}\end{gathered}
+    \label{eq:1}
+    \end{equation}
+
+    \begin{equation}
+    \begin{gathered}\dot{R} = RS\left( \mathbf{\omega} \right),\\ J\dot{\mathbf{\omega}} = \mathbf{\tau} - \mathbf{\omega} \times \left( J\mathbf{\omega} \right)\end{gathered}
+    \label{eq:2}
+    \end{equation}
+
+    Here p and v are Earth-frame position and velocity, R is the body-to-ENU rotation matrix, m is mass, T is total thrust, $\mathbf e_3=[0,0,1]^T$ and $\mathbf g=[0,0,-9.81]^T\,\mathrm{m/s^2}$. J is the body inertia tensor, $\omega$ is angular velocity, $\tau$ is body torque and $S(\boldsymbol\omega)$ is the cross-product matrix.
+
+    \begin{equation}
+    \mathbf{r} = \mathbf{w} - \mathbf{v},\quad\mathbf{F}_{D} = \frac{1}{2}\rho C_{D}A \lVert \mathbf{r} \rVert \mathbf{r}
+    \label{eq:3}
+    \end{equation}
+
+    Equation~\eqref{eq:3} uses the isotropic quadratic drag model \cite{palomaki_nathan_tyler_rose_michael_sherman_stephan_2017}. w is wind velocity, r is relative airflow, $\rho$ is air density, $C_D$ is drag coefficient and A is effective projected area.\\
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig1.tex}
+    \caption{Dual-drone navigation and wind-rejection framework.}
+    \label{fig:1}
+    \end{figure}
+
+   \subsubsection{GNSS/INS Navigation and State Estimation}
+   \indent We generate simulated from sensor fusion between inertial measurement unit (IMU) and Global Navigation Satellite System (GNSS) data from the true states. Each drone uses an ESKF based on \cite{yin_zhang_guo_ning_wang_lu_2023}. Its nominal state includes position, velocity, attitude, accelerometer bias and gyroscope bias (Fig.~\ref{fig:2}).
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig2.tex}
+    \caption{Synthetic sensor fusion and ESKF architecture.}
+    \label{fig:2}
+    \end{figure}
+
+    The IMU measures specific force and angular rate. GNSS provides position and velocity. The measurement models are:
+
+    \begin{equation}
+    \mathbf{f}_{m} = R^{T}\left( \dot{\mathbf{v}} - \mathbf{g} \right) + \mathbf{b}_{a} + \mathbf{n}_{a}
+    \label{eq:4}
+    \end{equation}
+
+    \begin{equation}
+    \mathbf{\omega}_{m} = \mathbf{\omega} + \mathbf{b}_{g} + \mathbf{n}_{g}
+    \label{eq:5}
+    \end{equation}
+
+    \begin{equation}
+    \mathbf{z}_{G} = \left( \mathbf{p}^{T}\mspace{6mu}\mathbf{v}^{T} \right)^{T} + \mathbf{n}_{G}
+    \label{eq:6}
+    \end{equation}
+
+    $\mathbf f_m$ and $\boldsymbol\omega_m$ are the IMU outputs; $\mathbf b_a$ and $\mathbf b_g$ are biases, and $\mathbf n_a$, $\mathbf n_g$ and $\mathbf n_G$ are noise terms. $\mathbf z_G$ is the GNSS measurement. The GNSS noise values are shown in Table~\ref{tab:parameters}.
+
+    The IMU predicts position, velocity and attitude. We predict covariance P using the transition matrix $\Phi$ and process-noise covariance Q. When GNSS data is available, we calculate the Kalman gain and error correction, then update $P^+=(I-KH)P^-$:
+
+    \begin{equation}
+    P_{k}^{-} = \Phi_{k}P_{k - 1}^{+}\Phi_{k}^{T} + Q_{k}
+    \label{eq:7}
+    \end{equation}
+
+    \begin{equation}
+    K_{k} = P_{k}^{-}H_{k}^{T}\left( H_{k}P_{k}^{-}H_{k}^{T} + V_{k} \right)^{- 1}
+    \label{eq:8}
+    \end{equation}
+
+    \begin{equation}
+    \delta{\widehat{\mathbf{x}}}_{k} = K_{k}\left( \mathbf{z}_{G,k} - h\left( {\widehat{\mathbf{x}}}_{k}^{-} \right) \right)
+    \label{eq:9}
+    \end{equation}
+
+    H is the measurement Jacobian, V is measurement-noise covariance, h is the predicted measurement and K is the Kalman gain. The ESKF corrects the nominal state \cite{yin_zhang_guo_ning_wang_lu_2023}. IMU and GNSS rates and noise are in Table~\ref{tab:parameters}. Accelerometer bias is $[0.02,0,0]^T\,\mathrm{m/s^2}$ and gyroscope bias is $0.03^{\circ}/\mathrm{s}$ per axis, with small random-walk drift. Q uses these values. Both drone use the same bias and drift to get fair simulation.
+
+    \subsubsection{Disturbance Observer-Based Approach}
+
+    Drone A estimates the disturbance acceleration using GNSS/INS information without an airflow sensor. First, we calculate nominal acceleration from the position and velocity errors:
+
+    \begin{equation}
+    \mathbf{a}_{PD} = K_{p}\left( \mathbf{p}_{ref} - \widehat{\mathbf{p}} \right) + K_{d}\left( \mathbf{v}_{ref} - \widehat{\mathbf{v}} \right)
+    \label{eq:10}
+    \end{equation}
+
+    $K_p$ and $K_d$ are gain matrices; $\mathbf p_{ref}$ and $\mathbf v_{ref}$ are reference states, and hats show estimates. Both drones use the same gains (Table~\ref{tab:parameters}). The desired thrust direction and heading give the attitude command, followed by a geometric SO(3) controller. Its natural frequencies and damping ratio are in Table~\ref{tab:parameters}.
+
+    Based on \cite{wang_luo_zeng_meng_2018} and \cite{lee_robust_2016}, we compare Earth-frame acceleration $\widehat{\mathbf a}=\widehat R(\mathbf f_m-\widehat{\mathbf b}_a)+\mathbf g$ with the acceleration from thrust and gravity:
+
+    \begin{equation}
+    \mathbf{d}_{obs} = \widehat{\mathbf{a}} - \left( T\widehat{R}\mathbf{e}_{3}/m + \mathbf{g} \right)
+    \label{eq:11}
+    \end{equation}
+
+    The residual $\mathbf d_{obs}$ includes wind drag and model errors. We assume that thrust T is known exactly. To reduce sensor noise, we use a low-pass filter with step $\Delta t$ and time constant $\tau$ = 1.5 s:
+
+    \begin{equation}
+    \alpha = 1 - e^{- \Delta t/\tau}
+    \label{eq:12}
+    \end{equation}
+
+    \begin{equation}
+    {\widehat{\mathbf{d}}}_{k + 1} = {\widehat{\mathbf{d}}}_{k} + \alpha\left( \mathbf{d}_{obs,k} - {\widehat{\mathbf{d}}}_{k} \right)
+    \label{eq:13}
+    \end{equation}
+
+    The disturbance starts at zero. We choose $\tau$ for our simulation, not from \cite{lee_robust_2016}. Filtering reduce noise but it is slow to filter fast wind changed like turbulence.
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig3.tex}
+    \caption{Acceleration-based disturbance observer (Drone A).}
+    \label{fig:3}
+    \end{figure}
+
+    We subtract the estimated disturbance from the PD command:
+
+    \begin{equation}
+    \mathbf{a}_{cmd} = \mathbf{a}_{PD} - \widehat{\mathbf{d}}
+    \label{eq:14}
+    \end{equation}
+
+    The compensated acceleration gives the thrust and attitude target. Thrust error, estimation error and filter delay can limit the rejection.
+
+    \subsubsection{Wind Sensor-Based Approach}
+
+    Drone B estimates disturbance from a simulated TriSonica ultrasonic anemometer. Airflow measurement and wind estimation on multirotors are studied in \cite{palomaki_nathan_tyler_rose_michael_sherman_stephan_2017} and \cite{hollenbeck2025joust}. We use a body-frame relative airflow measurement with noise:
+
+    \begin{equation}
+    \mathbf{z}_{tri} = R^{T}\mathbf{r} + \mathbf{n}_{tri}
+    \label{eq:15}
+    \end{equation}
+
+    $\mathbf z_{tri}$ is the measurement and $\mathbf n_{tri}$ is the noise. The 10 Hz setting is supported by \cite{li-cor_environmental}, but noise (0.15 m/s) and delay (0.1 s) are only simulation assumptions. Zero-order hold keeps the latest delayed sample. Relative airflow is $\mathbf w-\mathbf v$.
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig4.tex}
+    \caption{TriSonica-based disturbance estimation (Drone B).}
+    \label{fig:4}
+    \end{figure}
+
+    We rotate the airflow into ENU using the ESKF attitude at the sampling time \cite{hollenbeck2025joust}. Then we delay and hold the converted vector:
+
+    \begin{equation}
+    {\widehat{\mathbf{r}}}_{k} = {\widehat{R}}_{k}\,\mathbf{z}_{tri,held}
+    \label{eq:16}
+    \end{equation}
+
+    Using the drag model~\eqref{eq:3}, we divide the estimated aerodynamic force by the drone mass to get disturbance acceleration:
+
+    \begin{equation}
+    {\widehat{\mathbf{d}}}_{k} = \frac{\rho C_{D}A}{2m} \lVert {\widehat{\mathbf{r}}}_{k} \rVert {\widehat{\mathbf{r}}}_{k}
+    \label{eq:17}
+    \end{equation}
+
+    Drone B uses the same compensation equation~\eqref{eq:14}. Its performance depends on attitude, airflow and drag parameters.
+
+    Sensor mounting, rotor airflow, delay and drag error can affect the estimate \cite{hollenbeck2025joust}. Both drones use the same mass and drag. Equation~\eqref{eq:17} uses the plant values ($\rho=1.225\,\mathrm{kg/m^3}$), giving an optimistic sensor-based case. Drag parameter error is left for future work.
+
+    \subsection{MATLAB Simulation Configuration and Procedure}
+
+    In MATLAB R2025b, both drones fly north for about 2 km at 3.4 m/s and 62.5 m altitude using the same wind data from Section A. This is within the delivery-drone altitude range of 60--120 m \cite{gu_zhao_ren_2026}, where wind is usually stronger.
+
+    \begin{figure}[!t]
+    \centering
+    \input{figures/fig5.tex}
+    \caption{MATLAB simulation and evaluation flowchart.}
+    \label{fig:5}
+    \end{figure}
+
+    We initialize the states, generate sensor data, update ESKF, calculate control commands and update the 6-DOF model until 590 s (Fig.~\ref{fig:5}). Then we save the results and plot the graphs.
+
+    Tracking error compares true and reference position. Navigation error compares estimated and true position:
+
+    \begin{equation}
+    \mathbf{e}_{trk} = \mathbf{p} - \mathbf{p}_{ref},\quad\mathbf{e}_{nav} = \widehat{\mathbf{p}} - \mathbf{p}
+    \label{eq:18}
+    \end{equation}
+
+    \begin{equation}
+    RMSE\left( \mathbf{e} \right) = \sqrt{\frac{1}{N}\sum_{k = 1}^{N} \lVert \mathbf{e}_{k} \rVert^{2}}
+    \label{eq:19}
+    \end{equation}
+
+    We calculate RMSE over N samples for position, cross-track and attitude errors. Angle errors use consistent units and angle wrapping.
+
+    \begin{table}[!t]
+    \caption{Adopted Quadrotor Simulation Parameters}
+    \label{tab:parameters}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabularx}{\columnwidth}{|>{\raggedright\arraybackslash}p{.42\columnwidth}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}p{.19\columnwidth}|}
+    \hline
+    \textbf{Parameter} & \textbf{Drone A} & \textbf{Drone B} \\ \hline
+    Mass; rotor axis offset & 2.2 kg; 0.17 m & Same \\ \hline
+    Rotor count & 4 & 4 \\ \hline
+    Duration; plant step & 590 s; 0.01 s & Same \\ \hline
+    Speed; altitude & 3.4 m/s; 62.5 m & Same \\ \hline
+    Wind input & 60 samples; 10 s interval & Same \\ \hline
+    GNSS; IMU (nominal) & 10 Hz; 100 Hz & Same \\ \hline
+    GNSS position noise & 0.30 m & 0.30 m \\ \hline
+    GNSS velocity noise & 0.08 m/s & Same \\ \hline
+    Controller & PD + DOB & PD + TriSonica \\ \hline
+    DOB time constant & 1.5 s & --- \\ \hline
+    TriSonica sample rate & --- & 10 Hz \\ \hline
+    TriSonica noise; delay & --- & 0.15 m/s; 0.1 s \\ \hline
+    Inertia Ixx; Iyy; Izz & 0.0238; 0.0238; 0.0438 $\mathrm{kg\,m^2}$ & Same \\ \hline
+    PD gains $K_p;K_d$ & 0.8, 0.8, 1.2; 1.6, 1.6, 2.0 & Same \\ \hline
+    Air density & $1.225\,\mathrm{kg/m^3}$ & Same \\ \hline
+    IMU noise (gyro; accel.) & 0.10 $^{\circ}/\mathrm{s}$; 0.03 $\mathrm{m/s^2}$ & Same \\ \hline
+    Attitude $\omega_n;\zeta$ & 8, 8, 4 rad/s; 0.9 & Same \\ \hline
+    \end{tabularx}
+    \end{table}
+
+    Table~\ref{tab:parameters} shows the parameters. We use the same time step of 0.01 s (100 Hz) for the plant model, IMU mechanization and controller. For GNSS and the TriSonica sensor, the data is updated every ten steps (10 Hz). We check the altitude and control commands in every simulation. If the altitude reaches zero or the control commands reach saturation, we do not use that run for interpretation. The wind data has a time interval of 10 s. Even if we use interpolation, we cannot get the high-frequency turbulence that was not measured.

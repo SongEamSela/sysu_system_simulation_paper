@@ -1,0 +1,146 @@
+% !TEX root = ../main.tex
+    \section{Introduction}\label{sec:intro}
+
+    Multirotor unmanned aerial vehicles (UAVs) have moved from earliest use in warfighting~\cite{buckley_air_2006}, to
+    become widely utilized in agriculture, inspection, emergency response and
+    especially the recent trend of using it in logistics. Programmes such as Amazon Prime Air, Zipline and Wing
+    have shown that drones is capable to handle last-mile parcel and medical delivery~\cite{kirschstein_energy_2021}. 
+    With the rapid development and improvement of electric UAVs, the delivery of goods and services has become more and 
+    more convenient, and pushing these vehicles into dense city airspace~\cite{ozbek2024uam}.
+    Quadrotors suit this role well because they can take off and land vertically, and they are relatively 
+    cheap to build and operate~\cite{zhang2026imf,zhang2026td3}.
+    Delivery drones, however, fly at low altitude in the atmospheric boundary
+    layer, where gusty and turbulent wind makes multirotor stability
+    challenging and raises the risk of collisions or
+    crashes~\cite{ilyas2025nftsmc}. Evaluating a
+    delivery drone in such conditions therefore involves three parts:
+    realistic turbulent wind, the navigation system that tells the drone where it
+    is, and the controller that keeps it stable.
+    
+    The first requirement is a realistic wind input. Wind affects a quadrotor
+    in several coupled ways. It alters rotor thrust and
+    torque, increases aerodynamic drag on the airframe, and causes blade
+    flapping; above a modest relative wind speed, models built for hover no
+    longer describe the vehicle accurately~\cite{bisheban2018geometric}.
+    Resolving the turbulent wind field in detail is itself costly.
+    {Turbulence-resolving large-eddy simulation (LES) models such as PALM,
+    which includes components for urban applications, are built for
+    massively parallel computers~\cite{maronga2020palm},} and even in
+    industrial LES the coarse grids that practical problems allow capture
+    only a small fraction of the turbulent energy
+    spectrum~\cite{laurence2006industrial}. LES is therefore impractical as
+    the wind input for long closed-loop flight simulations, so this study
+    does not resolve individual buildings and uses a stochastic wind model
+    instead. Stochastic models are a lighter option. Ornstein--Uhlenbeck
+    (OU) processes driven by turbulence intensity (TI) reproduce realistic
+    short-term fluctuations around a mean
+    wind~\cite{arenas-lópez_badaoui_2020}, and Markov chains, sampled with
+    random numbers, generate synthetic wind-speed series that preserve the
+    statistics of observed data~\cite{shamshad_bawadi_wanhussin_majid_sanusi_2005}.
+    The mean wind that drives such models can come from the ERA5
+    reanalysis~\cite{ecmwf_2018,hersbach2020era5}, whose wind speeds agree
+    closely with radiosonde observations at a tropical Southeast Asian
+    site~\cite{priyatikanto2026seeing}.
+
+    The second requirement is the navigation system, because the controller
+    never sees the true state of the drone, only an estimate.
+    In practice, position, velocity and attitude come from fusing GNSS and
+    inertial measurements, so that each system compensates for the other's
+    weaknesses~\cite{yin2023eskf}. The error-state Kalman filter (ESKF) is
+    widely used for this because its error state stays small and close to
+    linear, which improves accuracy over a classical EKF~\cite{yin2023eskf}.
+    How well attitude can be estimated, however, depends on how the vehicle
+    moves: observability analysis of integrated GPS/INS shows that manoeuvres
+    make more error states, including combinations of the attitude angles,
+    instantaneously observable~\cite{rhee2004observability}. A delivery drone
+    that cruises at near-constant velocity therefore gives the filter limited
+    information about some attitude errors. Because the controller acts on
+    these estimates, a fair comparison of disturbance-rejection strategies
+    has to keep the navigation loop in the simulation and report navigation
+    error (estimated versus true position) separately from tracking error
+    (true versus commanded position).
+
+    The third requirement is a controller that keeps the drone stable in
+    this wind. Two broad methods exist for rejecting wind disturbances on
+    multirotors.
+    The first is \emph{estimation-based}: the disturbance is inferred from the
+    vehicle's own motion, with no extra hardware. Disturbance observers (DOBs)
+    compare measured acceleration with the response predicted by a nominal
+    model and feed the difference back as a compensating
+    command~\cite{wang_luo_zeng_meng_2018,lee_robust_2016}; this approach has
+    proved robust for acceleration control of
+    multirotors~\cite{lee_robust_2016}. Observers have also been combined with
+    learning-based controllers, as in a cascaded TD3--PID controller that
+    improved trajectory tracking under wind in simulation and real
+    flight~\cite{zhang2026td3}. For a hexarotor in the turbulent atmospheric
+    boundary layer, a nonlinear DOB combined with sliding-mode control gave
+    accurate translational and rotational tracking, although under the
+    Dryden turbulence model, which treats turbulence as a stationary
+    process~\cite{ilyas2025nftsmc}. Because an observer infers the
+    disturbance from the measured response, a mismatch between the command
+    and the delayed, filtered measurement enters the disturbance estimate and
+    limits the usable observer bandwidth~\cite{dao2026adrc}.
+
+
+    The second method is \emph{sensing-based}: the relative airflow is
+    measured directly and converted into a disturbance force through a drag
+    model~\cite{palomaki_nathan_tyler_rose_michael_sherman_stephan_2017}.
+    Lightweight ultrasonic anemometers, such as the 50-g TriSonica Mini, make
+    this possible on small drones~\cite{basawanal2025ultrasonic}, and
+    wind-tunnel studies show that they measure airspeed and direction
+    adequately within certain orientation ranges~\cite{basawanal2025ultrasonic}.
+    On a lightweight drone carrying a precision sonic anemometer,
+    propeller-induced flow deflected the measured air, but data fusion
+    largely compensated for it~\cite{thielicke2021sonic}. In a joust
+    configuration, wind-speed errors were smallest at low turbulence
+    intensity and high relative wind speed~\cite{hollenbeck2025joust}, so the
+    turbulence a delivery drone most needs to reject is also where airborne
+    wind sensing is least reliable.
+
+    Judging which method keeps the drone more stable also depends on how
+    attitude is controlled and measured. Euler angles are intuitive for roll,
+    pitch and yaw but become singular in some orientations, which is why
+    geometric controllers are formulated directly on the rotation group
+    $\mathrm{SO}(3)$~\cite{lee2010geometric}. Several distance functions
+    between 3D rotations are proper bi-invariant metrics on
+    $\mathrm{SO}(3)$~\cite{huynh_2009}, so reporting both per-axis
+    errors and a single rotation angle shows the size of the attitude error
+    as well as which axis contributes to it.
+
+    Despite these previous works, few studies compare estimation-based and
+    sensing-based wind rejection directly, on the same vehicle, under
+    identical stochastic turbulent wind, and with GNSS/INS navigation in the
+    loop. Observer-based designs are often tested under stationary
+    turbulence, such as the Dryden model~\cite{ilyas2025nftsmc}, rather than
+    wind whose turbulence intensity changes over time, while drone
+    anemometer studies focus on measurement accuracy rather than closed-loop
+    flight control~\cite{basawanal2025ultrasonic,thielicke2021sonic,hollenbeck2025joust}.
+    This paper addresses that gap with a simulation study of two PX4 X500
+    quadrotors~\cite{px4_2025} flying a $\sim$\SI{2}{km} delivery route at
+    \SI{3.4}{m/s} and \SI{62.5}{m} altitude, within the typical delivery-drone
+    altitude range~\cite{gu_zhao_ren_2026}. Drone~A uses PD control with a
+    DOB, and Drone~B uses PD control with TriSonica-based airflow
+    measurement. The main contributions are:
+    \begin{enumerate}
+    \item \textbf{A low-cost turbulence generator with time-varying turbulence intensity.} Mean wind
+    from ERA5 reanalysis and Pacific Northwest National Laboratory (PNNL)
+    turbulence data~\cite{mikhail_pekour_berg_2016} is combined with a
+    three-state Markov chain over turbulence intensity, sampled by Monte
+    Carlo, to drive an OU fluctuation model. The result is three-component
+    ($U$, $V$, $W$) turbulent wind at modest computational cost.
+    \item \textbf{A dual-drone closed-loop framework.} Both drones use a
+    6-DOF model with synthetic IMU (\SI{100}{Hz}) and GNSS (\SI{10}{Hz})
+    measurements fused by an ESKF, so the two disturbance-rejection methods
+    are compared under identical wind and navigation conditions.
+    \item \textbf{A comparison of navigation accuracy and flight stability.}
+    Trajectory tracking, navigation position error and attitude error,
+    measured both per axis and as a rotation angle on $\mathrm{SO}(3)$, are
+    evaluated with RMSE and peak-error metrics, showing the trade-off between
+    the two approaches.
+    \end{enumerate}
+
+    The rest of this paper is organized as follows. Section~\ref{sec:methods}
+    describes the wind generation method and the dual-drone framework.
+    Section~\ref{sec:results} presents the navigation and stability results,
+    and Section~\ref{sec:conclusion} concludes the paper and outlines its
+    limitations.

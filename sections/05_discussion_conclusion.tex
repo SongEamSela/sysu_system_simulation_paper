@@ -1,0 +1,106 @@
+% !TEX root = ../main.tex
+    \section{Discussion}
+    \label{sec:rd-discussion}
+    This section discusses the suitability of the generated
+    wind turbulence and how it affects UAV navigation and
+    flight stability. PALM-based LES can provide a detailed representation of turbulent airflow, but requires considerable computational resources. This study is not about detailed modeling of airflow but about studying the response of UAVs to wind, so a simpler stochastic approach was used. ERA5 provides the background wind
+    conditions, while PNNL measurements provide turbulence
+    characteristics. The Markov chain models changes between
+    turbulence intensity states, Monte Carlo sampling adds
+    changes into one of the specified states with certain probabilities, and the wind realisation evolves over time according to a correlated process described by an Ornstein-Uhlenbeck (OU) process. The generated wind was checked for missing data,
+    consistency in turbulence intensity scaling, and correct
+    reconstruction of the wind components. The mean velocity
+    of each wind component also differed from its prescribed
+    background value by less than 0.025~m/s. All these checks confirm that the synthetic wind turbulence complies with the assumed statistical properties. However,
+    its accuracy in representing real atmospheric turbulence
+    has not been independently validated.
+
+    Regarding navigation performance, the dominant headwind
+    creates resistance against the forward motion of both
+    drones. Drone~A takes time to compensate for the wind
+    at startup because its disturbance estimate starts from
+    zero and its filter has a time constant of 1.5~s.
+    Drone~B responds faster by measuring the airflow directly,
+    which is consistent with the initial trajectory responses
+    shown in Fig.~\ref{fig:rd-magnitude}.
+    During flight from 10~s to 590~s, the actual disturbance
+    along the north axis changed gradually. Additional
+    examination of the simulation logs showed that Drone~B's
+    disturbance estimates fluctuated more than those of
+    Drone~A. Although smoother estimates are not necessarily
+    more accurate, these fluctuations may have made Drone~B's
+    wind compensation less consistent along the flight
+    direction, which may help explain the trajectory tracking
+    comparison in Fig.~\ref{fig:rd-overview}. However, their
+    effect on trajectory tracking was not tested separately.
+    Since both drones use the same GNSS/INS navigation
+    framework, their wind compensation methods mainly affect
+    how closely they follow the reference trajectory rather
+    than how accurately they estimate their positions, as
+    reflected in the navigation error curves in
+    Fig.~\ref{fig:rd-magnitude}.
+
+    As for flight stability, both drones mainly adjust
+    their pitch to compensate for the headwind and their
+    roll to compensate for lateral wind disturbances during
+    northward flight. Examination of the logged attitude
+    commands showed that Drone~B's commanded roll and pitch
+    angles exhibited larger variations, especially in pitch.
+    The filter used by Drone~A may help reduce sudden changes
+    in attitude commands, allowing for more consistent roll
+    and pitch control. For Drone~B, measurement noise may
+    cause additional changes in its compensation commands,
+    although this effect was not tested separately. These
+    mechanisms may help explain the roll and pitch tracking
+    differences shown in Figs.~\ref{fig:rd-rmse}
+    and~\ref{fig:rd-rpy}. Better roll and pitch tracking
+    does not necessarily mean better overall attitude
+    tracking because yaw accounts for most of the orientation
+    error in this simulation, as indicated by the similarity
+    between the yaw error and overall attitude error curves
+    in Figs.~\ref{fig:rd-rpy} and~\ref{fig:rd-magnitude}.
+    Heading estimation errors may also affect how wind
+    disturbances are converted between coordinate systems.
+    However, the exact reason for Drone~B's smaller yaw
+    error remains unclear. These findings describe how
+    both drones respond to the tested wind conditions but
+    do not prove their stability under other conditions.\newline \indent This study has several limitations. Only one wind
+    realization was tested, so the results may differ under
+    other wind conditions. The 10~s wind sampling interval
+    also limits the ability to capture rapid wind
+    fluctuations. The effects of controller tuning, sensor
+    noise and uncertainty in the aerodynamic model were not
+    studied separately. In addition, without testing PD
+    control alone, the study can only compare the two wind
+    compensation methods rather than determine how much
+    each method improves flight performance. Since the
+    study was conducted entirely through simulation,
+    further simulations under different wind conditions
+    and actual flight experiments are needed to better
+    understand the reliability and practical performance
+    of both methods.
+
+    \section{Conclusion}
+    \label{sec:conclusion}
+
+   This study integrated Markov chains, Monte Carlo sampling
+    and the Ornstein--Uhlenbeck process with quadrotor
+    simulation to evaluate wind compensation strategies
+    under stochastic wind disturbances.
+
+    Under the investigated conditions, PD control with a
+    disturbance observer achieved better full-flight
+    trajectory tracking and tilt control without a dedicated
+    airflow sensor, while the TriSonica-based approach
+    achieved a smaller peak trajectory deviation and better
+    overall attitude tracking. Both configurations achieved
+    nearly identical navigation position accuracy. Neither
+    strategy was superior across all evaluation metrics;
+    therefore, performance requirements and additional
+    sensor requirements should be considered when selecting
+    a strategy for the intended application.
+
+    The developed framework demonstrates how stochastic
+    modeling and system simulation can support comparative
+    performance evaluation and engineering decision-making
+    before experimental flight testing.
