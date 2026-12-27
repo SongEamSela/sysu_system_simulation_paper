@@ -8,14 +8,6 @@
     From this measurement, we can estimate the disturbance. Both drones use the same reference trajectory and 
     GNSS/INS navigation system under the same wind conditions. The main idea is shown in Fig.~\ref{fig:uav_framework}.
 
-    \begin{figure}[!htbp]
-        \centering
-        \input{figures/fig1.tex}
-        \caption{Paired simulation framework for comparing the two
-        wind rejection methods.}
-        \label{fig:uav_framework}
-    \end{figure}
-
     \subsubsection{Quadrotor System Model}
     \indent We use a 6-DOF PX4 X500 model based\cite{px4_2025}. The base mass is 2.0 kg and the assumed total mass is 2.2 kg because we include the sensor and a small delivery payload. The added mass, including four 0.016 kg rotors, is assumed near the center of mass. The inertia is $J=\operatorname{diag}(0.0238,0.0238,0.0438)\,\mathrm{kg\,m^2}$. The original rotor offset is 0.174 m along both axes (0.246 m from the center); we use 0.17 m for roll and pitch torque. The motor constant, moment ratio and maximum rotor speed are $8.549\times10^{-6}\,\mathrm{N/(rad/s)^2}$, $0.016\,\mathrm{N\,m/N}$ and 1000 rad/s \cite{px4_2025}. We assume 0.04 s thrust lag and $30^{\circ}$ tilt limit. The Newton--Euler equations are \cite{wang_luo_zeng_meng_2018}:
 
@@ -47,7 +39,6 @@
 
    \subsubsection{GNSS/INS Navigation and State Estimation}
    \indent We generate simulated from sensor fusion between inertial measurement unit (IMU) and Global Navigation Satellite System (GNSS) data from the true states. Each drone uses an ESKF based on \cite{yin_zhang_guo_ning_wang_lu_2023}. Its nominal state includes position, velocity, attitude, accelerometer bias and gyroscope bias (Fig.~\ref{fig:2}).
-
     \begin{figure}[!t]
     \centering
     \input{figures/fig2.tex}

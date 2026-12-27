@@ -1,8 +1,10 @@
 % !TEX root = ../main.tex
     \section{Methods}\label{sec:methods}
 
-    The proposed method integrates the stochastic wind generation with the quadrotor flight simulation to investigate the effects of atmospheric turbulence on the drone’s navigation and flight stability. As shown in Fig. X, the characteristics of atmospheric wind conditions are obtained by using the ERA5 wind data as background wind and PNNL measurement data as turbulence characteristics. The data from PNNL is used to calculate TI, which is classified into three turbulence states. The transitions between each state are used to construct the transition probability matrix to be used in the Markov Chain simulation method. The transition matrix is used to determine the initial Markov state, while the later states are determined using Monte Carlo sampling to generate the next time-varying TI state. The exported TI states are used in the OU process to generate temporally correlated wind fluctuation components. These components are later combined with the ERA5 background mean wind to reconstruct three-dimensional wind velocity components U, V, and W. 
-    Later, the generated turbulence wind data is incorporated into a six DOF quadrotor simulation. This simulation uses the above-generated wind data to simulate two different drones equipped with different control configurations. The first drone is equipped with PD control and DOB, while another one is equipped with PD control with Trisonica wind sensing. Both of them are evaluated through their navigation performance and flight stability under identical wind conditions and reference trajectories. 
+    The proposed method integrates the stochastic wind generation with 
+    the quadrotor flight simulation to investigate the effects of atmospheric 
+    turbulence on the drone’s navigation and flight stability as shown 
+    in Fig.~\ref{fig:overall_framework}. 
 
     % Insert the overall framework figure here.
     \begin{figure}[!htbp]
@@ -14,14 +16,14 @@
         \label{fig:overall_framework}
     \end{figure}
 
+    The characteristics of atmospheric wind conditions are obtained by using the ERA5 wind data as background wind and PNNL measurement data as turbulence characteristics. The data from PNNL is used to calculate TI, which is classified into three turbulence states. The transitions between each state are used to construct the transition probability matrix to be used in the Markov Chain simulation method. The transition matrix is used to determine the initial Markov state, while the later states are determined using Monte Carlo sampling to generate the next time-varying TI state. The exported TI states are used in the OU process to generate temporally correlated wind fluctuation components. These components are later combined with the ERA5 background mean wind to reconstruct three-dimensional wind velocity components U, V, and W. Later, the generated turbulence wind data is incorporated into a six DOF quadrotor simulation. This simulation uses the above-generated wind data to simulate two different drones equipped with different control configurations. The first drone is equipped with PD control and DOB, while another one is equipped with PD control with Trisonica wind sensing. Both of them are evaluated through their navigation performance and flight stability under identical wind conditions and reference trajectories.
+
     %-----------< 2.1.1 >--------------
     \subsection{Stochastic Wind Turbulence Generation}
 
     \subsubsection{Wind Data Acquisition and Pre processing}
 
-    This ERA5 reanalysis dataset is obtained from The Peak, located in Phnom Penh, Cambodia with the latitude of 11.55293° N and Longitude of 104.93826° E. The selected data have an hourly temporal resolution and cover the period from 27 October to 29 November 2026. The wind data at heights of 10 m and 100 m were selected to account for variations in background wind with altitude around The Peak complex. Following the mean wind speed definition in \cite{arenas-lópez_badaoui_2020},
-    the horizontal background wind components at the reference
-    height are calculated as follows:
+    This ERA5 reanalysis dataset is obtained from The Peak, located in Phnom Penh, Cambodia with the latitude of 11.55293° N and Longitude of 104.93826° E. The selected data have an hourly temporal resolution and cover the period from 27 October to 29 November 2026. The wind data at heights of 10 m and 100 m were selected to account for variations in background wind with altitude around The Peak complex. Following the mean wind speed definition in \cite{arenas-lópez_badaoui_2020}, the horizontal background wind components at the reference height are calculated as follows:
 
     \begin{equation}
     \bar{u}_{\mathrm{ref}} =
@@ -35,26 +37,16 @@
     \label{eq:mean_v}
     \end{equation}
 
-    where $N$ denotes the number of valid ERA5 observations.
-    The wind components $u_i$ and $v_i$ represent the eastward
-    and northward wind velocity, respectively. The mean vertical background wind component is assumed to be zero, as shown in Eq.~\eqref{eq:mean_w} due to the absence of persistent vertical
-    airflow in the assumed background wind conditions.
+    where $N$ denotes the number of valid ERA5 observations. The wind components $u_i$ and $v_i$ represent the eastward and northward wind velocity, respectively. The mean vertical background wind component is assumed to be zero, as shown in Eq.~\eqref{eq:mean_w} due to the absence of persistent vertical airflow in the assumed background wind conditions.
 
     \begin{equation}
     \bar{w}_{\mathrm{ref}} = 0
     \label{eq:mean_w}
     \end{equation}
 
-    Apart from ERA5 data, the study also employs high-frequency wind measurements obtained from a PNNL sonic anemometer at a height of 10 m. This data provide vertical wind fluctuations and short-term
-    turbulence behavior that cannot be resolved by the selected
-    ERA5 dataset. From the PNNL data, a 5-minute segment was extracted from a
-    full day of wind measurements recorded at a sampling
-    frequency of 20~Hz. It contains three
-    directional wind velocity components, $u$, $v$, and $w$,
-    which are subsequently used for turbulence characterization.
+    Apart from ERA5 data, the study also employs high-frequency wind measurements obtained from a PNNL sonic anemometer at a height of 10 m. This data provide vertical wind fluctuations and short-term turbulence behavior that cannot be resolved by the selected ERA5 dataset. From the PNNL data, a 5-minute segment was extracted from a full day of wind measurements recorded at a sampling frequency of 20~Hz. It contains three directional wind velocity components, $u$, $v$, and $w$, which are subsequently used for turbulence characterization.
 
-    Before utilization, invalid measurements from PNNL data including non-finite values, and measurements equal to 99.99 were removed to ensure data usability. The data was later segmented into 10 second blocks with around 200 samples per block and with a sampling frequency of 20~Hz. Any blocks of the segmented data that contains fewer than 80\% of the expected samples were discarded to ensure data completeness. The remaining blocks were then used to calculate the mean three-dimensional wind speed, directional mean wind components, standard deviations (STD), and TI. Initially, for each PNNL observation block $k$, the
-    instantaneous and mean three-dimensional wind speeds, $V_{\mathrm{PNNL}}(k,i)$ and $\bar{V}_{\mathrm{PNNL}}(k)$, are calculated as follows:
+    Before utilization, invalid measurements from PNNL data including non-finite values, and measurements equal to 99.99 were removed to ensure data usability. The data was later segmented into 10 second blocks with around 200 samples per block and with a sampling frequency of 20~Hz. Any blocks of the segmented data that contains fewer than 80\% of the expected samples were discarded to ensure data completeness. The remaining blocks were then used to calculate the mean three-dimensional wind speed, directional mean wind components, standard deviations (STD), and TI. Initially, for each PNNL observation block $k$, the instantaneous and mean three-dimensional wind speeds, $V_{\mathrm{PNNL}}(k,i)$ and $\bar{V}_{\mathrm{PNNL}}(k)$, are calculated as follows:
 
     \begin{equation}
     V_{\mathrm{PNNL}}(k,i) =
@@ -173,8 +165,7 @@
     \end{equation} The three directional TI sequences serve as inputs for the Markov chain construction and transition probability estimation.
 
     %-----------------< 2.1.2 >-------------------------------
-    \subsubsection{Markov Chain and Transition Probability Estimation}
-    The three directional TI sequences are used to construct the Markov chains and estimate their transition probabilities following the process illustrated in Fig.~\ref{fig:markov_flowchart}. Each directional TI sequence is classified using calculated thresholds into three turbulence states, including low, moderate, and high. The transitions between each turbulence state are counted and processed using pseudo-count smoothing and row-wise normalization. The remaining data are used to construct the transition probability matrices.
+    \subsubsection{Markov Chain and Transition Probability Estimation} The three directional TI sequences are used to construct the Markov chains and estimate their transition probabilities following the process illustrated in Fig.~\ref{fig:markov_flowchart}. Each directional TI sequence is classified using calculated thresholds into three turbulence states, including low, moderate, and high. The transitions between each turbulence state are counted and processed using pseudo-count smoothing and row-wise normalization. The remaining data are used to construct the transition probability matrices.
 
     \begin{figure}[H]
         \centering
@@ -355,19 +346,10 @@
     \sum_{j=1}^{3}P_{ij}=1.
     \label{eq:probability_sum}
     \end{equation} For each directional Markov chain, the representative TI of each state is obtained by averaging its associated TI values. These representative values and transition probability matrices are then used to generate three directional TI sequences. It is obtained through Monte Carlo sampling with a shared random number at each simulation step.
-
     %-----------------< 2.1.3 >-------------------------------
     \subsubsection{Monte Carlo-Based Turbulence Intensity Generation}
 
-    In this process, the initial directional turbulence
-    states, simulation duration, and time interval are
-    first determined as illustrated in
-    Fig.~\ref{fig:monte_carlo_flowchart}. The subsequent
-    directional turbulence states are randomly generated
-    based on their respective transition probabilities
-    using a shared random number. Each generated state
-    is then assigned its corresponding representative
-    directional TI value.
+    In this process, the initial directional turbulence states, simulation duration, and time interval are first determined as illustrated in Fig.~\ref{fig:monte_carlo_flowchart}. The subsequent directional turbulence states are randomly generated based on their respective transition probabilities using a shared random number. Each generated state is then assigned its corresponding representative directional TI value.
 
     \begin{figure}[H]
         \centering
@@ -410,16 +392,7 @@
     simulation period. The number of simulation time
     steps is calculated as
 
-    \begin{equation}
-    N_{\mathrm{sim}} =
-    \frac{T_{\mathrm{sim}}}{\Delta t}
-    \label{eq:simulation_steps}
-    \end{equation} where $T_{\mathrm{sim}}$ represents the total
-    simulation duration and $\Delta t$ represents
-    the time interval. The simulation interval is set to 10 seconds to match
-    the PNNL TI calculation blocks. Monte Carlo sampling is then used to determine the
-    directional turbulence states. At each subsequent time step, a single random number $r_k$ is independently drawn from a uniform distribution between 0 and 1. The same random number is compared with the cumulative transition probabilities of each current turbulence
-    state. The general state transition rule is expressed as
+    \begin{equation} N_{\mathrm{sim}} = \frac{T_{\mathrm{sim}}}{\Delta t} \label{eq:simulation_steps} \end{equation} where $T_{\mathrm{sim}}$ represents the total simulation duration and $\Delta t$ represents the time interval. The simulation interval is set to 10 seconds to match the PNNL TI calculation blocks. Monte Carlo sampling is then used to determine the directional turbulence states. At each subsequent time step, a single random number $r_k$ is independently drawn from a uniform distribution between 0 and 1. The same random number is compared with the cumulative transition probabilities of each current turbulence state. The general state transition rule is expressed as
 
     \begin{equation}
     S_{k+1} =
@@ -470,13 +443,7 @@
     %-----------------< 2.1.4 >-------------------------------
     \subsubsection{OU (Ornstein--Uhlenbeck)-Based Turbulence Fluctuation Generation}
 
-    This process describes how OU-based turbulence
-    fluctuations are generated, as illustrated in
-    Fig.~\ref{fig:ou_flowchart}. The generated three
-    directional TI sequences and the ERA5 reference
-    three-dimensional wind speed are used to determine
-    the corresponding turbulence standard deviations
-    of the $u$, $v$, and $w$ components.
+    This process describes how OU-based turbulence fluctuations are generated, as illustrated in Fig.~\ref{fig:ou_flowchart}. The generated three directional TI sequences and the ERA5 reference three-dimensional wind speed are used to determine the corresponding turbulence standard deviations of the $u$, $v$, and $w$ components.
 
     \begin{figure}[H]
         \centering
