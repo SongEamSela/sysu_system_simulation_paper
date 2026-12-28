@@ -16,14 +16,14 @@
         \label{fig:overall_framework}
     \end{figure}
 
-    The characteristics of atmospheric wind conditions are obtained by using the ERA5 wind data as background wind and PNNL measurement data as turbulence characteristics. The data from PNNL is used to calculate TI, which is classified into three turbulence states. The transitions between each state are used to construct the transition probability matrix to be used in the Markov Chain simulation method. The transition matrix is used to determine the initial Markov state, while the later states are determined using Monte Carlo sampling to generate the next time-varying TI state. The exported TI states are used in the OU process to generate temporally correlated wind fluctuation components. These components are later combined with the ERA5 background mean wind to reconstruct three-dimensional wind velocity components U, V, and W. Later, the generated turbulence wind data is incorporated into a six DOF quadrotor simulation. This simulation uses the above-generated wind data to simulate two different drones equipped with different control configurations. The first drone is equipped with PD control and DOB, while another one is equipped with PD control with Trisonica wind sensing. Both of them are evaluated through their navigation performance and flight stability under identical wind conditions and reference trajectories.
+    The characteristics of atmospheric wind conditions are obtained by using the ERA5 wind data as background wind and PNNL measurement data as turbulence characteristics. The data from PNNL is used to calculate TI, which is classified into three turbulence states. The transitions between each state are used to construct the transition probability matrix to be used in the Markov Chain. The transition matrix is used to determine the initial Markov state, while the later states are determined using Monte Carlo sampling to generate the next time-varying TI state. The exported TI states are used in the OU process to generate temporally correlated wind fluctuation components. These components are later combined with the ERA5 background mean wind to reconstruct three-dimensional wind velocity components U, V, and W. Later, the generated turbulence wind data is incorporated into a six DOF quadrotor simulation. This simulation uses the above-generated wind data to simulate two different drones equipped with different control configurations. These two drones are evaluated through their navigation performance and flight stability under identical wind conditions and reference trajectories.
 
     %-----------< 2.1.1 >--------------
     \subsection{Stochastic Wind Turbulence Generation}
 
     \subsubsection{Wind Data Acquisition and Pre processing}
 
-    This ERA5 reanalysis dataset is obtained from The Peak, located in Phnom Penh, Cambodia with the latitude of 11.55293° N and Longitude of 104.93826° E. The selected data have an hourly temporal resolution and cover the period from 27 October to 29 November 2026. The wind data at heights of 10 m and 100 m were selected to account for variations in background wind with altitude around The Peak complex. Following the mean wind speed definition in \cite{arenas-lópez_badaoui_2020}, the horizontal background wind components at the reference height are calculated as follows:
+    This ERA5 reanalysis dataset is obtained from The Peak, located in Phnom Penh, Cambodia with the latitude of 11.55293° N and Longitude of 104.93826° E. The selected data have an hourly temporal resolution and cover the period from 27 October to 29 November 2026. The wind data at heights of 10 m and 100 m were selected to account for variations in background wind with altitude around the The Peak complex. Following the mean wind speed definition in \cite{arenas-lópez_badaoui_2020}, the horizontal background wind components at the reference height are calculated as follows:
 
     \begin{equation}
     \bar{u}_{\mathrm{ref}} =
@@ -273,7 +273,8 @@
     \begin{equation}
     TI_{w,H}=TI_{w,\min}+2\Delta TI_w
     \label{eq:ti_upper_w}
-    \end{equation} The calculated directional thresholds are later utilized to classify each directional turbulence
+    \end{equation} 
+    The calculated directional thresholds are later utilized to classify each directional turbulence
     intensity within each time block into its corresponding
     turbulence state as
 
@@ -309,7 +310,9 @@
     the turbulence states of the eastward, northward,
     and vertical wind components within the $k$th time
     block, respectively. States 1, 2, and 3 represent
-    low, moderate, and high turbulence conditions as illustrated in Fig.~\ref{fig:markov_chain}.
+    low, moderate, and high turbulence conditions as illustrated in Fig.~\ref{fig:markov_chain}. 
+    
+    
 
     \begin{figure}[H]
         \centering
@@ -318,11 +321,14 @@
         \caption{Three-state Markov chain representation
         of turbulence conditions.}
         \label{fig:markov_chain}
-    \end{figure}Following the state classification, transitions between
-    consecutive valid time blocks are counted for each wind
-    component. The resulting transition counts are processed to obtain the corresponding
-    transition probability matrices, each following the
-    general structure $\mathbf{P}$ as
+    \end{figure}
+
+    \vspace{\baselineskip}
+    \vspace{\baselineskip}
+    \vspace{\baselineskip} 
+    \vspace{\baselineskip}
+
+    Following the state classification, transitions between consecutive valid time blocks are counted for each wind component. The resulting transition counts are processed to obtain the corresponding transition probability matrices, each following the general structure $\mathbf{P}$ as
 
     \begin{equation}
     \mathbf{P} =
@@ -358,11 +364,12 @@
         \caption{Flowchart of Monte Carlo-based
         turbulence intensity generation.}
         \label{fig:monte_carlo_flowchart}
-    \end{figure} The initial directional turbulence states are
-    determined using the stationary probability
-    distributions of their respective Markov chains.
-    The general stationary probability distribution
-    is expressed as
+    \end{figure} 
+
+    \vspace{\baselineskip} 
+    \vspace{\baselineskip}
+    
+    The initial directional turbulence states are determined using the stationary probability distributions of their respective Markov chains. The general stationary probability distribution is expressed as
 
     \begin{equation}
     \boldsymbol{\pi} =
@@ -435,7 +442,7 @@
     $TI_{w,\mathrm{rep}}(S_{w,k})$ represent the
     representative directional TI values of their
     respective generated turbulence states.
-    The generated three directional TI sequences are
+    The three generated  directional TI sequences are
     then used as inputs to the Ornstein--Uhlenbeck
     model to generate time-correlated wind turbulence
     fluctuations.
@@ -443,11 +450,11 @@
     %-----------------< 2.1.4 >-------------------------------
     \subsubsection{OU (Ornstein--Uhlenbeck)-Based Turbulence Fluctuation Generation}
 
-    This process describes how OU-based turbulence fluctuations are generated, as illustrated in Fig.~\ref{fig:ou_flowchart}. The generated three directional TI sequences and the ERA5 reference three-dimensional wind speed are used to determine the corresponding turbulence standard deviations of the $u$, $v$, and $w$ components.
+    This process describes how OU-based turbulence fluctuations are generated, as illustrated in Fig.~\ref{fig:ou_flowchart}. The three generated directional TI sequences and the ERA5 reference three-dimensional wind speed are used to determine the corresponding turbulence standard deviations of the $u$, $v$, and $w$ components.
 
     \begin{figure}[H]
         \centering
-        \includegraphics[width=0.65\linewidth]
+        \includegraphics[width=0.80\linewidth]
         {OU-Based Turbulence Fluctuation Generation and Wind Component Reconstruction.drawio (2).png}
         \caption{Flowchart of OU-based turbulence
         fluctuation generation.}
@@ -465,8 +472,8 @@
         \bar{v}_{\mathrm{ref}}^2 +
         \bar{w}_{\mathrm{ref}}^2}
     \label{eq:era5_mean_horizontal}
-    \end{equation}
-
+    \end{equation} 
+    
     At each time step, the turbulence standard deviations
     of the $u$, $v$, and $w$ components are calculated
     by adapting the TI definition in \cite{arenas-lópez_badaoui_2020}.

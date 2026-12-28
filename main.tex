@@ -35,12 +35,12 @@
 
     \author{%
         \IEEEauthorblockN{%
-            Lymchhun Saing\textsuperscript{*},
+            Lymchhun Saing,
             Makara Bou,
             Lyhourt Khem,
             Sotheany San,
             Sela Songeam,
-            and Xiong Li%
+            and Xiong Li\textsuperscript{*}%
         }
         \IEEEauthorblockA{%
             \textit{School of Science and Engineering} \\
@@ -54,13 +54,13 @@
     \thispagestyle{plain}
     \pagestyle{plain}
 
-    \begin{abstract}
-    Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque 
-    laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi 
-    architecto beatae vitae dicta sunt explicabo. Nemo enim ipsam voluptatem quia voluptas 
-    sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione 
-    voluptatem sequi nesciunt. Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, 
-    consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut labore et dolore magnam aliquam quaerat voluptatem. Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea commodi consequatur? Quis autem vel eum iure reprehenderit qui in ea voluptate velit esse quam nihil molestiae consequatur, vel illum qui dolorem eum fugiat quo voluptas nulla pariatur?    \end{abstract}
+    \begin{abstract} Multirotor unmanned aerial vehicles are used for many applications especially logistic operations, but wind changes direction and speed unpredictably that can cause a small quadrotor to be pushed off its trajectory and affect its flight stability. Wind compensation methods, such as disturbance observer without a sensor, and direct airflow measurement, have been developed to maintain its performance against this obstacle. However, direct airflow measurement requires extra hardware, and its benefits over disturbance estimation may vary across flight conditions and evaluation metrics. In this study, two approaches under identical stochastic wind disturbances were investigated. This wind model was developed using regional atmospheric reanalysis data and measured turbulence characteristics. To simulate turbulence intensity and temporally wind fluctuations, Markov chains and Monte Carlo sampling were combined with the Ornstein--Uhlenbeck process. The quadrotors flew though the same wind and path with the same navigation solution, one with a disturbance observer and one with a TriSonica airflow sensor. The observer followed the path more closely over the flight and held tilt more tightly without extra hardware, while direct measurement produced the smaller peak deviation by 15.39\%, the lower overall attitude error by 6.63\%, and both approaches achieved nearly identical position estimation accuracy. These findings suggest that TriSonica may be beneficial when limiting peak trajectory deviations is important, while disturbance observer may be suitable when weight, cost and power consumption are concerns; together they highlight the value of simulation in comparing wind compensation strategies under stochastic wind conditions and identifying their strengths and limitations before real-world flight experiments.
+    \end{abstract}
+
+    \vspace{\baselineskip}
+    \begin{IEEEkeywords}
+    Unmanned aerial vehicles, wind turbulence, stochastic simulation, disturbance observer, flight stability.
+    \end{IEEEkeywords}
    
     \input{sections/01_introduction}
 
@@ -73,11 +73,7 @@
     \input{sections/05_discussion_conclusion}
 
     \section*{Acknowledgment}
-    The authors used [AI tool name and version] to correct grammar
-    throughout this manuscript and to draw the simulation flow diagrams in
-    Figs.~\ref{fig:uav_framework}--\ref{fig:4}. The authors reviewed and
-    edited all AI-assisted content and take full responsibility for the
-    content of this paper.
+    We would like to express sincere thanks to the supervisor for the guidance and valuable suggestions throughout his study course on system simulation technology. We also acknowledge the use of artificial intelligence (AI) tools such as ChatGPT for assistance in generating Fig. 6 to Fig. 10 and brainstorming ideas. We also used Quillbot and grammar checkers to edit and polish our writing and plagiarism to ensure originality. Claude was used to help with LaTeX code. All AI-assisted content was reviewed by the authors. We are going to take full responsibility for the content of this paper.
 
     \bibliographystyle{IEEEtran}
     \bibliography{references}

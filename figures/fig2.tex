@@ -1,10 +1,10 @@
 \resizebox{0.90\columnwidth}{!}{%
 \begin{tikzpicture}
 \node[shade] (plant) at (0,0) {6-DOF plant (truth)};
-\node[branch] (imu) at (-2,-1.35) {Synthetic IMU\\accel. + gyro\\100 Hz nominal};
-\node[branch] (gnss) at (2,-1.35) {Synthetic GNSS\\position + velocity\\10 Hz nominal};
-\node[shade] (eskf) at (0,-2.75) {INS + ESKF\\IMU prediction; GNSS correction};
-\node[flow] (est) at (0,-3.95) {Estimated position, velocity,\\attitude, biases};
+\node[branch] (imu) at (-2,-1.60) {Synthetic IMU\\accel. + gyro\\100 Hz nominal};
+\node[branch] (gnss) at (2,-1.60) {Synthetic GNSS\\position + velocity\\10 Hz nominal};
+\node[shade] (eskf) at (0,-3.27) {INS + ESKF\\IMU prediction; GNSS correction};
+\node[flow] (est) at (0,-4.68) {Estimated position, velocity,\\attitude, biases};
 \draw[arrow] (plant.south) -- ++(0,-2mm) -| (imu.north);
 \draw[arrow] (plant.south) -- ++(0,-2mm) -| (gnss.north);
 \draw[arrow] (imu.south) -- ++(0,-2mm) -| (eskf.north);
