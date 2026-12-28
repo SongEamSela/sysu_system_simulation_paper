@@ -1,6 +1,9 @@
-% !TEX root = ../main.tex
-\section{Results}
-\label{sec:results}
+% ==================================================
+% 4. Results and Discussion
+% ==================================================
+
+\section{Results and Discussion}
+\label{sec:rd-results}
 
 % ==================================================
 % 4.1 Navigation Performance
@@ -9,71 +12,78 @@
 \subsection{Navigation Performance}
 \label{sec:rd-path}
 
-We used a 590~s simulated flight with two configurations, both configurations used proportional--derivative (PD) control and the same 60 wind samples spaced 10~s apart. Drone~A used a disturbance observer (DOB) to estimate external disturbances. Drone~B used simulated TriSonica air-velocity measurements for wind compensation.
+\RDstart
+
+We compared two wind compensation strategies during a 590~s
+simulated flight. Each drone used proportional--derivative
+(PD) control and the same 60 wind samples spaced 10~s apart.
+Drone~A used a disturbance observer (DOB) to estimate external
+disturbances. Drone~B used simulated TriSonica air-velocity
+measurements for wind compensation.
 
 Figure~\ref{fig:rd-overview} compares the root mean square error
-(RMSE) of three-dimensional (3D) trajectory tracking, navigation
-position estimation and attitude. Drone~A followed the reference
-trajectory more closely over the full flight. Its trajectory RMSE
-was 0.10993~m, compared with 0.11774~m for Drone~B. The difference
-of 7.81~mm represents a 7.11\% increase relative to Drone~A.
+(RMSE) of both configurations over the full flight. The
+\textit{3D trajectory tracking RMSE} measures how closely the
+actual position followed the commanded position. Drone~A
+recorded 0.10993~m and Drone~B recorded 0.11774~m.
+Drone~B's error was 7.81~mm higher, an increase of 7.11\%
+relative to Drone~A. The chart expresses this increase as a
+negative reduction because it uses Drone~A as the baseline.
 
+The \textit{3D navigation position RMSE} measures the difference
+between the estimated and true positions. The values were
+0.087641~m for Drone~A and 0.087649~m for Drone~B, a difference
+of approximately 0.00871\% using the unrounded values.
+The \textit{attitude tracking RMSE} measures the angular
+difference between the commanded and actual orientations.
+Drone~B recorded $5.23248^\circ$, a reduction of 6.63\%
+relative to Drone~A's $5.60382^\circ$.
 
-
-To interpret the trajectory results, we considered both the
-full-flight RMSE and the maximum 3D deviation. RMSE gives
-greater weight to large errors because it averages squared
-distances before taking the square root. A brief deviation
-can therefore affect the RMSE without determining which
-configuration has the lower value.
-
-The upper panel of Fig.~\ref{fig:rd-magnitude} shows similar
-trajectory error patterns for most of the flight. Errors generally
-remained below 0.20~m, with brief excursions near 130~s, 243~s
-and 270~s. The largest difference between the two responses
-occurred at startup.
-
-Drone~A's error reached approximately 0.32~m during the first
-few seconds and then decreased rapidly. Drone~B experienced
-a smaller initial deviation and reached its maximum of about
-0.27~m near 243~s. Its peak error was approximately 15.39\%
-lower than Drone~A's.
-
-These results give different rankings because the peak captures
-the largest deviation at a single instant, while RMSE reflects
-the magnitude and duration of errors over the full flight.
-Drone~A's brief initial deviation set its maximum, yet its
-full-flight RMSE remained lower.
-
-Navigation accuracy was nearly identical. The 3D navigation
-position RMSE was 0.087641~m for Drone~A and 0.087649~m for
-Drone~B, a relative difference of approximately 0.00871\%
-using the unrounded values. The navigation error curves in
-the middle panel of Fig.~\ref{fig:rd-magnitude} nearly overlap.
-Both generally remained below 0.20~m, with occasional peaks
-around 0.21~m.
-
-Trajectory error measures the distance between the true and
-commanded positions. Navigation error measures the distance
-between the estimated and true positions. The two drones
-therefore estimated their positions with similar accuracy
-despite differences in how closely they followed the path.
+\RDstop
 
 % Figure 1
-\begin{figure*}[!t]
-    \centering
-    \includegraphics[width=0.91\textwidth]{performance_metrics.png}
-    \caption{RMSE for 3D trajectory tracking, navigation position and attitude.}
-    \label{fig:rd-overview}
-\end{figure*}
+\RDfig{.91}{performance_metrics}
+{RMSE for 3D trajectory tracking, navigation position and attitude.}
+{overview}
+
+% ==================================================
+% Figure 2 description
+% ==================================================
+
+\RDstart
+
+Figure~\ref{fig:rd-magnitude} shows how the errors varied over
+the 590~s flight. In the \textit{3D trajectory tracking error}
+plot, Drone~A reached its maximum deviation of approximately
+0.32~m during the first few seconds. The error then decreased
+rapidly. Drone~B had a smaller initial deviation and reached
+its maximum of approximately 0.27~m near 243~s. Its peak was
+about 15.39\% lower than Drone~A's. Both errors generally
+remained below 0.20~m, with brief increases near 130~s,
+243~s and 270~s.
+
+The \textit{3D navigation position error} curves nearly
+overlapped throughout the flight. Both errors generally
+remained below 0.20~m and briefly reached about 0.21~m.
+In the \textit{attitude tracking error} plot, the angle of
+the relative rotation in $\mathrm{SO}(3)$ increased during
+the first part of the flight. Both configurations reached
+their largest orientation errors near 210~s. The errors
+then decreased sharply and continued to decline with
+smaller fluctuations, approaching zero near 450~s.
+
+\RDstop
+
+% ==================================================
+% Page 2
+% ==================================================
+
+\RDpage
 
 % Figure 2
-\begin{figure*}[!t]
-    \centering
-    \includegraphics[width=0.92\textwidth]{tracking_3D_magnitude.png}
-    \caption{3D trajectory, navigation and attitude errors over time.}
-    \label{fig:rd-magnitude}
-\end{figure*}
+\RDfig{.92}{tracking_3D_magnitude}
+{3D trajectory, navigation and attitude errors over time.}
+{magnitude}
 
 % ==================================================
 % 4.2 Stability Analysis
@@ -82,100 +92,100 @@ despite differences in how closely they followed the path.
 \subsection{Stability Analysis}
 \label{sec:rd-attitude}
 
-We evaluated the roll, pitch and yaw errors to assess how closely
-each quadrotor maintained its commanded orientation. The overall
-attitude error is the angle of the relative rotation between
-the commanded and actual orientations in $\mathrm{SO}(3)$.
+\RDstart
 
-Drone~B reduced the overall attitude RMSE by 6.63\%, from
-$5.60382^\circ$ to $5.23248^\circ$
-(Fig.~\ref{fig:rd-overview}).
-The overall angle measures the size of the orientation error
-without specifying its direction. The signed errors reveal
-how the response differed across the three axes
-(Fig.~\ref{fig:rd-rpy}). The individual RMSEs show different
-trends (Fig.~\ref{fig:rd-rmse}).
+Figure~\ref{fig:rd-rmse} compares the errors about each
+rotational axis over the full flight. The \textit{roll RMSE}
+was $0.14069^\circ$ for Drone~A and $0.16245^\circ$ for
+Drone~B, a 15.5\% increase relative to Drone~A.
+The \textit{pitch RMSE} showed the largest relative difference.
+Drone~B recorded $0.26385^\circ$, 42.0\% higher than
+Drone~A's $0.18586^\circ$. The absolute difference was
+approximately $0.078^\circ$ for pitch and $0.022^\circ$
+for roll.
 
-\textbf{Roll:}
-Roll RMSE was $0.14069^\circ$ for Drone~A and $0.16245^\circ$
-for Drone~B, a 15.5\% increase. After the initial fluctuations,
-both roll errors generally remained within $\pm0.5^\circ$.
-Drone~B showed larger fluctuations during several intervals
-(Fig.~\ref{fig:rd-rpy}).
+The \textit{yaw RMSE} was lower for Drone~B, decreasing from
+$5.60037^\circ$ for Drone~A to $5.22451^\circ$ for Drone~B.
+This represents a reduction of 6.71\%. Although pitch showed
+the largest percentage difference, yaw showed the largest
+absolute difference at approximately $0.376^\circ$.
+The three plots use different vertical scales, so the
+numerical values provide the clearest comparison across axes.
 
-\textbf{Pitch:}
-Pitch showed the largest relative difference. Drone~B's RMSE
-of $0.26385^\circ$ was 42.0\% higher than Drone~A's
-$0.18586^\circ$. Drone~B's pitch error reached approximately
-$-3.3^\circ$ at startup. It decreased rapidly but continued
-to fluctuate over a wider range than Drone~A's for much
-of the flight.
-
-The difference between the two pitch RMSEs was about
-$0.078^\circ$, compared with $0.022^\circ$ for roll.
-Pitch therefore accounted for the larger difference in tilt
-accuracy, even though both absolute differences were below
-$0.1^\circ$.
+\RDstop
 
 % Figure 3
-\begin{figure*}[!t]
-    \centering
-    \includegraphics[width=0.95\textwidth]{roll_pitch_yaw_rmse.png}
-    \caption{Roll, pitch and yaw RMSE.}
-    \label{fig:rd-rmse}
-\end{figure*}
+\RDfig{.95}{roll_pitch_rmse}
+{Roll, pitch and yaw RMSE.}
+{rmse}
 
-\textbf{Yaw:}
-Drone~B achieved a yaw RMSE of $5.22451^\circ$, a 6.71\%
-reduction relative to Drone~A's $5.60037^\circ$. The lower
-panel of Fig.~\ref{fig:rd-rpy} shows that both yaw errors
-became increasingly negative during the first 210~s, reaching
-approximately $-14.4^\circ$ for Drone~A and $-13.7^\circ$
-for Drone~B.
+% ==================================================
+% Page 3
+% ==================================================
 
-Both configurations then recovered toward the commanded
-heading. Between 300~s and 420~s, yaw errors generally ranged
+\RDpage
+
+% ==================================================
+% Figure 4 description
+% ==================================================
+
+\RDstart
+
+Figure~\ref{fig:rd-rpy} shows the signed angular errors relative
+to the commanded orientation. In the \textit{roll error} plot,
+both configurations fluctuated around zero after startup and
+generally remained within $\pm0.5^\circ$. Drone~B showed
+larger fluctuations during several intervals.
+In the \textit{pitch error} plot, Drone~B reached approximately
+$-3.3^\circ$ at startup. Its error quickly returned toward
+zero but continued to vary over a wider range than Drone~A's
+for much of the flight.
+
+The \textit{yaw error} plot shows a longer departure from
+the commanded heading. Both errors became increasingly
+negative during the first 210~s, reaching approximately
+$-14.4^\circ$ for Drone~A and $-13.7^\circ$ for Drone~B.
+Between 300~s and 420~s, both errors generally ranged
 from $-4^\circ$ to $-1^\circ$. They approached zero near
-450~s, followed by smaller deviations toward the end of
-the flight.
+450~s before smaller deviations appeared toward the end
+of the flight.
 
-Yaw errors were larger and recovered more slowly than roll
-and pitch errors. The largest yaw excursions coincided with
-the peaks in overall attitude error in
-Fig.~\ref{fig:rd-magnitude}. The close agreement between yaw
-RMSE and overall attitude RMSE suggests that heading error
-dominated the attitude comparison.
-
-The distinction between signed and unsigned errors is visible
-near 210~s. Both yaw curves reached negative minima, while
-the overall rotation angle reached a positive maximum.
-The angle measures the magnitude of the rotation required to
-align the actual and commanded orientations. Its value cannot
-be obtained by adding the three axis RMSEs.
-
-\textbf{Overall stability assessment.}
-After startup, roll and pitch errors remained close to zero.
-Neither configuration showed sustained growth in oscillation
-amplitude during the simulation. These observations describe
-the response to the tested wind conditions. A single flight
-cannot establish closed-loop stability under other conditions.
-
-Drone~A maintained more consistent tilt control and achieved
-a lower full-flight trajectory RMSE. Since roll and pitch
-influence the direction of the thrust vector, smaller tilt
-errors may have contributed to the lower trajectory RMSE.
-The simulation does not isolate this effect.
-
-Drone~B achieved a smaller peak trajectory deviation and
-lower yaw and overall attitude RMSEs. Repeated simulations
-with different wind speeds, directions, sensor noise levels
-and flight paths would help determine whether these
-differences persist.
+\RDstop
 
 % Figure 4
-\begin{figure*}[!t]
-    \centering
-    \includegraphics[width=0.95\textwidth]{roll_pitch_errors.png}
-    \caption{Roll, pitch and yaw errors over time.}
-    \label{fig:rd-rpy}
-\end{figure*}
+\RDfig{.95}{roll_pitch_errors}
+{Roll, pitch and yaw errors over time.}
+{rpy}
+
+% ==================================================
+% Combined analysis of all four figures
+% ==================================================
+
+\RDstart
+
+Overall assessment:
+Drone~A followed the reference trajectory more closely over
+the full flight, while Drone~B had the smaller peak deviation.
+The peak reflects the worst observed instant. RMSE gives
+greater weight to large deviations but also accounts for how
+long they persist. Drone~A's brief startup error set its peak
+without reversing its advantage in full-flight RMSE. The
+nearly identical navigation errors indicate that the two
+configurations estimated position with similar accuracy.
+
+Drone~A had smaller roll and pitch errors, while Drone~B had
+smaller yaw and overall attitude errors. The largest negative
+yaw errors coincided with the largest overall rotation angles
+near 210~s. This agreement in timing, together with the similar
+yaw and overall attitude RMSEs, suggests that heading error
+dominated the attitude comparison. Smaller tilt errors may
+also have helped Drone~A follow the reference path, although
+the simulation did not isolate this effect. Neither
+configuration showed sustained growth in oscillation
+amplitude during this flight. This observation alone cannot
+establish closed-loop stability under other conditions.
+Further simulations with different wind conditions, sensor
+noise levels and flight paths would help assess whether
+these results persist.
+
+\RDstop
